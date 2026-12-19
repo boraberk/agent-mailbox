@@ -1,0 +1,10 @@
+{
+  "coordinator_box": "coordinator",
+  "timezone": "UTC",
+  "resources": {"cpu": 16, "gpu": 1, "ram": 24, "vram": 10, "vram_card": 12},
+  "unwatched_boxes": [],
+  "dispatch_senders": ["user"],
+  "old_names": {},
+  "memory_quality_tool": "",
+  "memory_timer_tool": ""
+}

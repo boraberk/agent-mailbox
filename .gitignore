@@ -1,0 +1,50 @@
+# Machine-specific settings (examples: settings.example.json, mailboxes.example.json)
+/settings.json
+/mailboxes.json
+
+# Runtime data. All of it lives under tools/ (or under AGENTS_ROOT/tools/):
+#   status/  board, inbox/ (mailboxes, read marks, write lock), wait/, dispatch/, login/, mailwatch/,
+#            code_counter.json, logs
+#   res/     resource book (claims.json)
+#   memory/  shared memory (memory.db, QUALITY.md, *.json state)
+tools/status/
+tools/res/
+tools/memory/
+status/
+inbox/
+*.jsonl
+*.read
+*.lock
+
+# Same data by name, in case AGENTS_ROOT points somewhere unusual
+res/claims.json
+memory/*.db
+memory/*.db-wal
+memory/*.db-shm
+memory/*.db-journal
+memory/QUALITY.md
+memory/*.json
+memory/*.tmp
+
+# Logs
+*.log
+logs/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+.env
+
+# Editor and system files
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store
+scan_private.txt

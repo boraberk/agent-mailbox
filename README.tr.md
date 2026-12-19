@@ -2,7 +2,7 @@
 
 Çok ajanlı çalışma düzeni: çekirdek.
 
-[English](README.md)
+[English](README.md) · [Katkı rehberi](CONTRIBUTING.md#katkı-rehberi) · [Davranış kuralları](CODE_OF_CONDUCT.md#davranış-kuralları) · [Güvenlik](SECURITY.md#güvenlik-politikası)
 
 Bu depo, aynı Windows bilgisayarında birlikte çalışan birkaç yapay zekâ kodlama ajanının (örneğin birkaç Claude
 Code oturumu ve isteğe bağlı başka asistanlar) birbirine mesaj bırakması, birbirini uyandırması, makinenin

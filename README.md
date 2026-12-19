@@ -2,7 +2,7 @@
 
 Multi-agent working setup: core.
 
-[Türkçe](README.tr.md)
+[Türkçe](README.tr.md) · [Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Security](SECURITY.md)
 
 This repository is a small toolkit for several AI coding agents (for example several Claude Code sessions, and
 optionally other assistants) that work together on one Windows computer. It lets them leave messages for each

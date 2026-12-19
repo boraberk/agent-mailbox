@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability privately
+    url: https://github.com/boraberk/agent-mailbox/security/advisories/new
+    about: Send sensitive security reports directly to the maintainers. Do not open a public issue.

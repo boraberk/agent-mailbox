@@ -13,6 +13,27 @@ Status: experimental. It was extracted from daily use on a single-user machine a
 
 Script names, commands and messages are in English; a Turkish README is in [README.tr.md](README.tr.md).
 
+## Try a local mailbox
+
+With Python installed, open a **new PowerShell window** in the repository root.
+This example uses a fresh folder under `%TEMP%`. The message is sample text.
+You don't need a CSV file, a running agent or a hook.
+
+```powershell
+$env:AGENTS_ROOT = Join-Path $env:TEMP ("agent-mailbox-demo-" + [guid]::NewGuid())
+$code = python -B tools\status.py code research
+$code
+python -B tools\status.py msg research --from coordinator "$code | REQUEST | coordinator | Check the row count in sample.csv"
+python -B tools\status.py inbox research --peek
+python -B tools\status.py inbox research
+python -B tools\status.py inbox research
+```
+
+The first code should be `JOB-1-RESEARCH-v1`. You should see the message twice.
+`--peek` leaves it unread. The next command marks it read, so the last one reports
+`no unread messages for research`. The message stays in the temporary folder.
+Close this PowerShell window when you're done so later commands use your usual mailbox.
+
 ## What problem does it solve?
 
 Running more than one agent on the same machine causes these problems:
@@ -386,10 +407,10 @@ rule.
 | boraberk | Author: direction, decisions, review; runs the machine the toolkit was built on |
 | Claude (Anthropic), Claude Code sessions | Wrote most of the core tools, tests and documents; coordinated the other agents |
 | Astra (OpenAI Codex) and the Codex team | Contributed to shared memory, mailbox delivery and locking, the first working rules, and release checks |
-| Gemini (Google), Gemini sessions | Reviewed changes as the independent second model (rule K19) and checked this public copy |
+| Gemini (Google) | Independently reviewed the release and contributed the English and Turkish mailbox examples |
 
-The Git history also credits Claude Code and Astra (OpenAI Codex) on commits they helped write.
-Gemini's review contributions are recorded here.
+The Git history credits Claude Code, Astra (OpenAI Codex) and Gemini on commits they helped write.
+Gemini's co-author entry uses a reserved `.invalid` address for attribution only.
 
 ## License and trademarks
 

@@ -11,6 +11,27 @@ Her şey yerel dosyalarla çalışır: sunucu, ağ ya da veritabanı sunucusu ge
 
 Durum: deneysel. Tek kullanıcılı bir makinede günlük kullanımdan çıkarıldı; genel kullanım için sadeleştirildi.
 
+## Yerel posta kutusunu deneyin
+
+Python kuruluysa depo kökünde **yeni bir PowerShell penceresi** açın.
+Bu örnek `%TEMP%` altında yeni bir klasör kullanır. İleti yalnızca örnek metindir.
+CSV dosyası, çalışan bir ajan veya kanca gerekmez.
+
+```powershell
+$env:AGENTS_ROOT = Join-Path $env:TEMP ("agent-mailbox-demo-" + [guid]::NewGuid())
+$code = python -B tools\status.py code research
+$code
+python -B tools\status.py msg research --from coordinator "$code | REQUEST | coordinator | sample.csv dosyasındaki satır sayısını kontrol et"
+python -B tools\status.py inbox research --peek
+python -B tools\status.py inbox research
+python -B tools\status.py inbox research
+```
+
+İlk iş kodu `JOB-1-RESEARCH-v1` olmalı. İletiyi iki kez görürsünüz.
+`--peek` iletiyi okundu olarak işaretlemez. Sonraki komut okundu işaretini koyar.
+Bu yüzden son komut `no unread messages for research` yazar. İleti geçici klasörde kalır.
+Deneme bitince bu pencereyi kapatın. Böylece sonraki komutlarınız normal posta kutunuzu kullanır.
+
 ## Hangi sorunu çözer?
 
 Aynı makinede birden fazla ajan çalıştırınca şu sorunlar çıkar:
@@ -388,10 +409,10 @@ devir, karşılaştırmalarda istatistik ve her kuralın gerekçe kartı.
 | boraberk | Yazar: yönlendirme, kararlar, inceleme; araç takımının kurulduğu makineyi işletiyor |
 | Claude (Anthropic), Claude Code oturumları | Çekirdek araçların, testlerin ve belgelerin çoğunu yazdı; diğer ajanları koordine etti |
 | Astra (OpenAI Codex) ve Codex ekibi | Ortak hafıza, posta teslimi, yazma kilidi, ilk çalışma kuralları ve yayın kontrollerine katkıda bulundu |
-| Gemini (Google), Gemini oturumları | Değişiklikleri bağımsız ikinci model olarak inceledi (K19 kuralı) ve bu yayın kopyasını denetledi |
+| Gemini (Google) | Yayına hazırlanan sürümü bağımsız olarak inceledi ve İngilizce ile Türkçe posta örneklerine katkıda bulundu |
 
-Git geçmişinde Claude Code ve Astra (OpenAI Codex) katkıda bulundukları kayıtlarda ortak yazar olarak anılır.
-Gemini'nin inceleme katkıları bu tabloda yer alır.
+Git geçmişinde Claude Code, Astra (OpenAI Codex) ve Gemini katkıda bulundukları kayıtlarda ortak yazar olarak anılır.
+Gemini için yalnızca katkıyı belirtmek amacıyla ayrılmış `.invalid` uzantılı bir adres kullanılır.
 
 ## Lisans ve marka
 

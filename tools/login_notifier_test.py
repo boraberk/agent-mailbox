@@ -18,7 +18,7 @@ def check(name, cond, detail=""):
 
 check("state folder is in the temp root", ln.FOLDER.startswith(T), ln.FOLDER)
 # fake world
-BOARD = ["arastirma", "deney", "external", "lokal-test", "analiz"]
+BOARD = ["research", "lab", "external", "lokal-test", "analysis"]
 BOX = {k: ([], 0) for k in BOARD + ["coordinator"]}
 LIVE = set(); COORD = [True]
 ln.status.entries = lambda: [{"name": n} for n in BOARD]
@@ -29,40 +29,40 @@ ln.coord_watch_running = lambda: COORD[0]
 NOTICES = []
 def notify(t, m): NOTICES.append(m); return True
 def rnd(): return ln.one_round(notify=notify)
-def mail(k, text, sender="analiz"):
+def mail(k, text, sender="analysis"):
     msgs, seen = BOX[k]; BOX[k] = (msgs + [{"from": sender, "text": text}], seen)
 
 check("unwatched and -test boxes skipped, coordinator watched",
-      ln.watched_boxes() == ["analiz", "arastirma", "coordinator", "deney"], ln.watched_boxes())
+      ln.watched_boxes() == ["analysis", "coordinator", "lab", "research"], ln.watched_boxes())
 check("empty boxes: nothing announced", rnd() == [] and not NOTICES)
-mail("deney", "JOB-1400-v1 | REQUEST | deney | a job")
+mail("lab", "JOB-1400-v1 | REQUEST | lab | a job")
 h = rnd()
-check("real mail for a closed session: one notification", h and h[0][0] == "deney" and len(NOTICES) == 1, h)
+check("real mail for a closed session: one notification", h and h[0][0] == "lab" and len(NOTICES) == 1, h)
 check("no second notice for the same mail", rnd() == [] and len(NOTICES) == 1)
-mail("deney", "JOB-1401-v1 | REQUEST | deney | second job")
+mail("lab", "JOB-1401-v1 | REQUEST | lab | second job")
 check("new mail is announced again", rnd() and len(NOTICES) == 2)
-mail("arastirma", "thanks", sender="deney")
+mail("research", "thanks", sender="lab")
 check("a pure thank-you is not news", rnd() == [] and len(NOTICES) == 2)
-LIVE.add("analiz"); mail("analiz", "JOB-1402-v1 | REQUEST | analiz | job", sender="deney")
+LIVE.add("analysis"); mail("analysis", "JOB-1402-v1 | REQUEST | analysis | job", sender="lab")
 check("no notice when the session's own watcher is live", rnd() == [] and len(NOTICES) == 2)
-LIVE.discard("analiz")
+LIVE.discard("analysis")
 check("no late notice after the watcher stops (seen while live)", rnd() == [])
 mail("coordinator", "JOB-1403-v1 | REQUEST | coordinator | job")
 check("coordinator: no notice while coord_watch runs", rnd() == [])
 mail("coordinator", "JOB-1404-v1 | REQUEST | coordinator | job 2"); COORD[0] = False
 h = rnd()
 check("coordinator: notice when coord_watch is off", h and h[0][0] == "coordinator", h)
-msgs, _ = BOX["deney"]; BOX["deney"] = (msgs, len(msgs))
-mail("deney", "JOB-1405-v1 | REQUEST | deney | third job")
+msgs, _ = BOX["lab"]; BOX["lab"] = (msgs, len(msgs))
+mail("lab", "JOB-1405-v1 | REQUEST | lab | third job")
 h = rnd()
 check("after the session read its box only new mail counts", h and h[0][1] == 1, h)
-n = len(NOTICES); mail("deney", "JOB-1406-v1 | REQUEST | deney | fourth")
+n = len(NOTICES); mail("lab", "JOB-1406-v1 | REQUEST | lab | fourth")
 ln.one_round(dry_run=True, notify=notify)
 check("--dry-run: no notice, state unchanged", len(NOTICES) == n and rnd() and len(NOTICES) == n + 1)
 with open(os.path.join(T, "mailboxes.json"), "w", encoding="utf-8") as f:
-    json.dump(["belge", "external"], f)
+    json.dump(["writer", "external"], f)
 check("mailboxes.json adds known boxes (unwatched still skipped)",
-      "belge" in ln.watched_boxes() and "external" not in ln.watched_boxes(), ln.watched_boxes())
+      "writer" in ln.watched_boxes() and "external" not in ln.watched_boxes(), ln.watched_boxes())
 os.remove(os.path.join(T, "mailboxes.json"))
 # single-instance lock
 check("first lock is taken", ln.take_lock())

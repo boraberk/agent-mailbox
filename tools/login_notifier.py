@@ -6,7 +6,7 @@ Why: a closed chat in the Claude desktop app cannot be woken from outside. A ses
 
 This script starts at Windows login (a Startup shortcut) and checks the mailboxes once a minute. It never calls a
 model, never opens a chat and never marks mail as read. If a session's box has new, real mail but that session's
-own watcher is not running, it shows a Windows notification such as "New mail: arastirma (2). Open these
+own watcher is not running, it shows a Windows notification such as "New mail: research (2). Open these
 sessions in the app." When the user opens the session, it reads its own box and its Stop hook is set up again.
 
 Boxes watched: every board entry (status.py), the boxes in status/login/titles.json and in mailboxes.json (if that

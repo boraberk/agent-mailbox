@@ -33,13 +33,13 @@ This core gives a simple, file-based answer to each.
 |---|---|
 | Session (agent) | One running AI chat, e.g. one Claude Code session. |
 | Board (pano) | Small status files showing what each session does; `status.py show` lists them all. |
-| Mailbox (kutu) | An append-only file holding messages left for one session (`<name>.jsonl`). |
+| Mailbox | An append-only file holding messages left for one session (`<name>.jsonl`). |
 | Hook | A command Claude Code runs by itself on a given event (e.g. when a turn ends). |
-| Watcher (izleyici) | A small background script that looks at mailboxes. |
-| Job code (iş kodu) | A unique label for each job, e.g. `JOB-101-ANALIZ-v1`. |
+| Watcher | A small background script that looks at mailboxes. |
+| Job code | A unique label for each job, e.g. `JOB-101-ANALYSIS-v1`. |
 | Resource book | A record of who reserved which processor, graphics card and memory share (`res.py`). |
-| Lesson (ders) | A short, useful fact written to the shared memory ("doing X caused Y, do Z"). |
-| Root | The folder the toolkit is installed in, e.g. `C:\ajanlar`. |
+| Lesson | A short, useful fact written to the shared memory ("doing X caused Y, do Z"). |
+| Root | The folder the toolkit is installed in, e.g. `C:\agents`. |
 
 ## Components
 
@@ -54,7 +54,7 @@ This core gives a simple, file-based answer to each.
 | `tools/memory.py` | Shared lesson notebook (a local SQLite file) |
 | `tools/config.py` | Shared settings: root folder, mailbox list, resource capacities |
 
-Every command runs from the root or by full path. The examples below assume the root is `C:\ajanlar`.
+Every command runs from the root or by full path. The examples below assume the root is `C:\agents`.
 
 ### Board and mailbox: `status.py`
 
@@ -62,8 +62,8 @@ Each session keeps its own line on the board, so nobody has to send a "what is y
 someone up.
 
 ```
-python tools\status.py set analiz --state busy --job "data cleaning" --progress "3/7 files" --log C:\ajanlar\is\clean.log
-python tools\status.py set analiz --progress "5/7 files"     (changes only that field)
+python tools\status.py set analysis --state busy --job "data cleaning" --progress "3/7 files" --log C:\agents\jobs\clean.log
+python tools\status.py set analysis --progress "5/7 files"     (changes only that field)
 python tools\status.py show                                  (the whole board, unread mail counts included)
 ```
 
@@ -74,10 +74,10 @@ Each session writes only its own line.
 Mail:
 
 ```
-python tools\status.py msg belge --from analiz "JOB-101-BELGE-v1 | REQUEST | belge | Write the summary table | C:\ajanlar\is\table.csv"
-python tools\status.py inbox belge          (prints unread messages and marks them read)
-python tools\status.py inbox belge --peek   (looks without marking)
-python tools\status.py code belge            (prints a new job code: JOB-<n>-BELGE-v1)
+python tools\status.py msg writer --from analysis "JOB-101-WRITER-v1 | REQUEST | writer | Write the summary table | C:\agents\jobs\table.csv"
+python tools\status.py inbox writer          (prints unread messages and marks them read)
+python tools\status.py inbox writer --peek   (looks without marking)
+python tools\status.py code writer            (prints a new job code: JOB-<n>-WRITER-v1)
 ```
 
 Messages are never deleted; a mailbox only grows at the end. Writing holds a lock, so two sessions writing at the
@@ -111,7 +111,7 @@ with your own root):
         "hooks": [
           {
             "type": "command",
-            "command": "python C:/ajanlar/tools/mailbox_wait.py",
+            "command": "python C:/agents/tools/mailbox_wait.py",
             "asyncRewake": true,
             "timeout": 43200
           }
@@ -163,15 +163,15 @@ Example scheduled-task prompt (hourly, e.g. `0 * * * *`; replace the path with y
 
 ```
 You are the mail watch. Do only the following, nothing else. Write briefly.
-1. Run: python C:\ajanlar\tools\mail_watch_task.py
+1. Run: python C:\agents\tools\mail_watch_task.py
    If it fails, or the output is neither of the two forms below, report it in one line and stop.
 2. If the output is "watcher-running", write "mail watch: watcher running" and stop.
 3. If the output is "watcher-missing <id>":
-   a. Run: python C:\ajanlar\tools\mail_watch.py list
+   a. Run: python C:\agents\tools\mail_watch.py list
    b. Unless the output is "empty", each line is a JSON object (box, session, title, new, total).
       If box is not the coordinator's mailbox and "session" is set, send that session, with the app's session
-      message tool: "You have <new> new messages. Read: python C:\ajanlar\tools\status.py inbox <box>"
-      If the message was delivered, run: python C:\ajanlar\tools\mail_watch.py mark <box> <total>
+      message tool: "You have <new> new messages. Read: python C:\agents\tools\status.py inbox <box>"
+      If the message was delivered, run: python C:\agents\tools\mail_watch.py mark <box> <total>
       If "session" is null or delivery failed, do not mark that line.
    c. Unless <id> is "no-id", send the coordinator:
       "The coordinator watcher is not running. Restart it, then read coord_watch.py queue and your mailbox."
@@ -188,9 +188,9 @@ a model, never opens a chat, never marks mail read, and does not notify twice fo
 runs (lock file).
 
 ```
-pythonw -B C:\ajanlar\tools\login_notifier.py                  (continuous; the Startup shortcut runs this)
-python  -B C:\ajanlar\tools\login_notifier.py --once           (one round; prints what it announced)
-python  -B C:\ajanlar\tools\login_notifier.py --once --dry-run (one round, no notification, state unchanged)
+pythonw -B C:\agents\tools\login_notifier.py                  (continuous; the Startup shortcut runs this)
+python  -B C:\agents\tools\login_notifier.py --once           (one round; prints what it announced)
+python  -B C:\agents\tools\login_notifier.py --once --dry-run (one round, no notification, state unchanged)
 ```
 
 Setup: open the `shell:startup` folder with `Win+R` and add a shortcut that runs the first command.
@@ -203,11 +203,11 @@ back.
 
 ```
 python tools\res.py status                     (claims, waiters, what is free, live GPU use)
-python tools\res.py run --who analiz-sat --cpu 24 --cpu-min 8 [--gpu | --vram 6] [--ram 16] -- <command>
-python tools\res.py claim --who analiz-long --cpu 8 --minutes 120     (prints a claim id)
-python tools\res.py extend <id> --who analiz-long --minutes 120
-python tools\res.py resize <id> --cpu 3 --who analiz-long              (only lowers)
-python tools\res.py release <id> --who analiz-long
+python tools\res.py run --who analysis-sat --cpu 24 --cpu-min 8 [--gpu | --vram 6] [--ram 16] -- <command>
+python tools\res.py claim --who analysis-long --cpu 8 --minutes 120     (prints a claim id)
+python tools\res.py extend <id> --who analysis-long --minutes 120
+python tools\res.py resize <id> --cpu 3 --who analysis-long              (only lowers)
+python tools\res.py release <id> --who analysis-long
 ```
 
 `run` is the easiest way: it claims, waits, keeps the claim alive, runs the command and releases even if the job
@@ -228,10 +228,10 @@ automatically. Nothing is deleted: a wrong or outdated lesson is marked, and the
 
 ```
 python tools\memory.py search "claim wait" [--project p] [--owner o] [--status s] [--all] [--limit 10]
-python tools\memory.py add --text "..." --project machine --owner analiz --added-by analiz --evidence C:\ajanlar\is\note.md [--job JOB-12-ANALIZ-v1]
+python tools\memory.py add --text "..." --project machine --owner analysis --added-by analysis --evidence C:\agents\jobs\note.md [--job JOB-12-ANALYSIS-v1]
 python tools\memory.py show 12                             (one lesson and its edit history)
-python tools\memory.py verify 12 --by belge --status verified --reason "measured again" [--evidence ...]
-python tools\memory.py edit 12 --by analiz --reason "limit changed" --text "..."
+python tools\memory.py verify 12 --by writer --status verified --reason "measured again" [--evidence ...]
+python tools\memory.py edit 12 --by analysis --reason "limit changed" --text "..."
 python tools\memory.py list [--project p] [--owner o] [--last 20]
 python tools\memory.py summary                             (counts per project and status)
 ```
@@ -240,7 +240,7 @@ Statuses: `unverified` (default), `verified`, `wrong`, `stale`. The session that
 verified itself (`add --status verified` is stored as `unverified`; the adder's own `verify` is refused with exit
 code 2); another session does that. By default `search` hides wrong and stale lessons; `--all` shows them. This is
 an honesty check, not authentication: `--by` is only a claim. Text that looks like a password, key
-or personal data is refused. Search works without Turkish letters (`sicak` finds "sıcak"). `--json` gives
+or personal data is refused. Search ignores accents and dotted/dotless letters (`cafe` finds "café"). `--json` gives
 machine-readable output (`memory.py --json search ...`). A lesson is at most 600 characters; details stay in the
 evidence file.
 
@@ -273,7 +273,7 @@ send "got it" or "thanks" messages. Details and examples: [docs/protocol.md](doc
 1. Install Python 3 (from python.org or your operating system's official package source). Only the standard
    library is used; the shared memory needs SQLite with FTS5 (python.org builds include it). `res.py status` calls
    `nvidia-smi`, if present, to show GPU use.
-2. Copy the repository into a folder, e.g. `C:\ajanlar`.
+2. Copy the repository into a folder, e.g. `C:\agents`.
 3. Copy and edit the example settings files (below).
 4. Have each session write its board line with its id and read its mailbox when it starts:
    `python tools\status.py set <name> --state idle --id <session id>` and `python tools\status.py inbox <name>`.
@@ -319,7 +319,7 @@ All scripts read their settings through `tools/config.py`.
   less than the whole machine; the rest is for the operating system and the desktop. The gap between `vram` and
   `vram_card` is the share left free for the desktop, video and audio.
 - **`mailboxes.json`** ("mailboxes", at the root, optional): a list of mailbox names, e.g.
-  `["coordinator", "analiz", "belge"]`. Example: `mailboxes.example.json`.
+  `["coordinator", "analysis", "writer"]`. Example: `mailboxes.example.json`.
 
 `settings.json` and `mailboxes.json` are machine-specific and stay out of the repository (`.gitignore`). Runtime data
 (board, mailboxes, logs, resource book, memory database) is created under the root and stays out as well.

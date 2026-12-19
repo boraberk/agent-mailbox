@@ -3,7 +3,7 @@
 [Türkçe](protocol.tr.md)
 
 All names in this document are fictional. The examples use four mailboxes: `coordinator` (the session that hands out
-work) and the expert sessions `analiz`, `belge` and `deney`. The root folder is `C:\ajanlar`.
+work) and the expert sessions `analysis`, `writer` and `lab`. The root folder is `C:\agents`.
 
 ## 1. The message line
 
@@ -37,8 +37,8 @@ Protocol words are plain ASCII on purpose, so they match the same way in every s
 ### Versions and branches
 
 - A reply carries the request's code unchanged.
-- A correction raises only the version: `JOB-101-ANALIZ-v1` → `JOB-101-ANALIZ-v2`.
-- When a job is split into parallel parts, each part gets a branch letter: `JOB-101-ANALIZ-A-v1`, `JOB-101-ANALIZ-B-v1`.
+- A correction raises only the version: `JOB-101-ANALYSIS-v1` → `JOB-101-ANALYSIS-v2`.
+- When a job is split into parallel parts, each part gets a branch letter: `JOB-101-ANALYSIS-A-v1`, `JOB-101-ANALYSIS-B-v1`.
 - A late old result never overwrites a newer version.
 
 ## 2. Example exchange
@@ -48,36 +48,36 @@ Format example only.
 The coordinator gives the analysis session a job:
 
 ```
-python tools\status.py code analiz
-  -> JOB-101-ANALIZ-v1
-python tools\status.py msg analiz --from coordinator "JOB-101-ANALIZ-v1 | REQUEST | coordinator | Count missing rows in the three measurement files; accept: count per file and method | C:\ajanlar\is\101\input"
+python tools\status.py code analysis
+  -> JOB-101-ANALYSIS-v1
+python tools\status.py msg analysis --from coordinator "JOB-101-ANALYSIS-v1 | REQUEST | coordinator | Count missing rows in the three measurement files; accept: count per file and method | C:\agents\jobs\101\input"
 ```
 
 The analysis session sees that a decision is needed:
 
 ```
-python tools\status.py msg coordinator --from analiz "JOB-101-ANALIZ-v1 | BLOCKED | coordinator | Count an empty cell as missing or as zero? Decides: coordinator; job stopped"
+python tools\status.py msg coordinator --from analysis "JOB-101-ANALYSIS-v1 | BLOCKED | coordinator | Count an empty cell as missing or as zero? Decides: coordinator; job stopped"
 ```
 
 The decision arrives and the job ends:
 
 ```
-python tools\status.py msg coordinator --from analiz "JOB-101-ANALIZ-v1 | RESULT | coordinator | Missing rows: 12, 0, 7; the deney session recounted with its own script, same | C:\ajanlar\is\101\result.md"
+python tools\status.py msg coordinator --from analysis "JOB-101-ANALYSIS-v1 | RESULT | coordinator | Missing rows: 12, 0, 7; the lab session recounted with its own script, same | C:\agents\jobs\101\result.md"
 ```
 
 If the result turns out wrong, the correction comes as a new version:
 
 ```
-JOB-101-ANALIZ-v2 | RESULT | coordinator | The third file's header row was counted; correct value is 6 | C:\ajanlar\is\101\result.md
+JOB-101-ANALYSIS-v2 | RESULT | coordinator | The third file's header row was counted; correct value is 6 | C:\agents\jobs\101\result.md
 ```
 
 If the user must decide something, update the board line besides sending the BLOCKED:
 
 ```
-python tools\status.py set analiz --state blocked --user "Delete the old measurement files?"
+python tools\status.py set analysis --state blocked --user "Delete the old measurement files?"
 ```
 
-When the decision is closed, clear the field: `python tools\status.py set analiz --user -`.
+When the decision is closed, clear the field: `python tools\status.py set analysis --user -`.
 
 ## 3. Don'ts
 
@@ -98,22 +98,22 @@ When the decision is closed, clear the field: `python tools\status.py set analiz
 
 ### 4.1 Opening
 
-1. Add the mailbox name to `mailboxes.json` (e.g. `"deney"`).
+1. Add the mailbox name to `mailboxes.json` (e.g. `"lab"`).
 2. When the session first starts, it writes its board line with its own id:
-   `python tools\status.py set deney --state idle --id <session id>`.
+   `python tools\status.py set lab --state idle --id <session id>`.
    Waking depends on this id: the hook matches the session id Claude Code gives it with the `id` on the board.
-3. The mailbox file (`inbox\deney.jsonl`) is created by the first message.
+3. The mailbox file (`inbox\lab.jsonl`) is created by the first message.
 
 ### 4.2 Writing
 
 ```
-python tools\status.py msg deney --from analiz [--id <sender's session id>] "<line>"
+python tools\status.py msg lab --from analysis [--id <sender's session id>] "<line>"
 ```
 
 One JSON line is appended to the mailbox:
 
 ```json
-{"at": "2026-01-15 10:42:07", "from": "analiz", "text": "JOB-102-DENEY-v1 | REQUEST | analiz | ...", "id": "<optional>"}
+{"at": "2026-01-15 10:42:07", "from": "analysis", "text": "JOB-102-LAB-v1 | REQUEST | analysis | ...", "id": "<optional>"}
 ```
 
 `at` is local time. `--id` lets the recipient answer directly. Writing happens under a lock; if the lock stays busy
@@ -144,12 +144,12 @@ messages, messages from the user and unclear content always wake. A filtered mes
 ### 4.4 Reading
 
 ```
-python tools\status.py inbox deney           prints unread messages and marks them read
-python tools\status.py inbox deney --peek    looks without marking (for a check in the middle of a turn)
-python tools\status.py inbox deney --all     prints read messages too
+python tools\status.py inbox lab           prints unread messages and marks them read
+python tools\status.py inbox lab --peek    looks without marking (for a check in the middle of a turn)
+python tools\status.py inbox lab --all     prints read messages too
 ```
 
-The read state is a single number in a separate file (`inbox\deney.read`: how many lines have been read). Messages
+The read state is a single number in a separate file (`inbox\lab.read`: how many lines have been read). Messages
 are not deleted. Every session reads its own mailbox first when it starts or wakes.
 
 ### 4.5 Reply and close

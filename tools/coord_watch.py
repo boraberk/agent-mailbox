@@ -20,10 +20,10 @@ Use (from the coordinator session, as a background task):
 Exit: 0 = mail, a dispatch or a notice waiting (lines MAIL / DISPATCH / MAILWATCH / HEARTBEAT on stdout),
       1 = --hours ran out (just start it again).
 Session ids: from the status board (status.py set <name> --id ...); boxes without one fall back to
-  status/dispatch/session_ids.json ({"arastirma": "<id>"}). A dispatch with no id is printed with id "-".
+  status/dispatch/session_ids.json ({"research": "<id>"}). A dispatch with no id is printed with id "-".
 Files, in status/dispatch/ (not status/ itself: every *.json there is read as a board entry): state.json
   (messages already seen per mailbox), queue.jsonl (append-only; done lines are counted in queue.done),
-  session_ids.json, cover.json (optional: {"boxes": ["deney"]} = boxes whose owner is away; every real new message
+  session_ids.json, cover.json (optional: {"boxes": ["lab"]} = boxes whose owner is away; every real new message
   in them is queued for the coordinator; delete the file to stop), mail_watch.on (switch for the hourly mail watch).
 Hourly mail watch (only while status/dispatch/mail_watch.on exists): mail_watch.list_boxes(); if a session with a
   known id must be woken, the watcher exits with MAILWATCH. It also checks the heartbeat of the scheduled task

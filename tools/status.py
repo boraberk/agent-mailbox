@@ -17,18 +17,18 @@ Fields (all optional except the name; `set` only changes the fields you pass, th
   can_help  yes/no: idle enough to take in-project helper work
 
 Use:
-  python tools/status.py set arastirma --state waiting --job "long search, part 1" --progress "3h20m" \\
+  python tools/status.py set research --state waiting --job "long search, part 1" --progress "3h20m" \\
          --log runs/part1.log --id <session id> --can-help no
-  python tools/status.py set arastirma --progress "part 1 done, 5/7"    (update one field)
-  python tools/status.py set arastirma --need -                         (clear a field; "" works too,
+  python tools/status.py set research --progress "part 1 done, 5/7"    (update one field)
+  python tools/status.py set research --need -                         (clear a field; "" works too,
                                                                          except from PowerShell 5.1)
   python tools/status.py show                                           (the whole board)
   python tools/status.py show --json                                    (machine-readable)
-  python tools/status.py clear arastirma                                (remove your own entry)
+  python tools/status.py clear research                                (remove your own entry)
 From WSL the same script works with python3 (Windows paths written on the board are translated).
 
 Mailbox (fallback when a session is closed and a direct message cannot reach it):
-  python tools/status.py msg coordinator --from arastirma "heartbeat died; details in <path>"
+  python tools/status.py msg coordinator --from research "heartbeat died; details in <path>"
   python tools/status.py inbox coordinator          (print unread messages and mark them read)
   python tools/status.py inbox coordinator --peek   (print without marking)
 Every session reads its own inbox when it starts or resumes. `show` lists unread counts.
@@ -39,7 +39,7 @@ rewrites a mailbox (read-modify-write) must hold the same lock; without it two w
 writes nothing: retry. Note: from WSL, fcntl.flock does not see a lock held by a Windows process.
 
 Job codes: a NEW job gets a unique code from
-  python tools/status.py code deney       ->  JOB-1328-DENEY-v1
+  python tools/status.py code lab       ->  JOB-1328-LAB-v1
 The number is one above the highest leading JOB-<n> in every mailbox (boxes ending in -test excepted) and the
 saved counter (status/code_counter.json), taken under a lock, so two sessions never get the same number. Replies keep
 the code; an update raises only the version (-v2). Old codes stay valid.

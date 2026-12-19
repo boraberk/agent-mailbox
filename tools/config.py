@@ -53,7 +53,7 @@ DEFAULTS = {
     "memory_quality_tool": "",
     "memory_timer_tool": "",
 }
-DEFAULT_MAILBOXES = ["coordinator", "arastirma", "deney"]
+DEFAULT_MAILBOXES = ["coordinator", "research", "lab"]
 
 
 def _read(path):

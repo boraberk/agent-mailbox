@@ -9,7 +9,7 @@ settings through `tools/config.py` (root: `AGENTS_ROOT`, else the parent of the 
 ## Overview
 
 ```
-   session: analiz           session: belge            session: coordinator
+   session: analysis           session: writer            session: coordinator
    (Claude Code)             (Claude Code)             (Claude Code)
    Stop hook:                Stop hook:                in the background:
    mailbox_wait.py           mailbox_wait.py           coord_watch.py
@@ -56,16 +56,16 @@ message; it does not read mail contents.
 
 ## A message's journey
 
-Fictional example: session `analiz` gives session `belge` a job while `belge` is idle.
+Fictional example: session `analysis` gives session `writer` a job while `writer` is idle.
 
-1. `analiz` takes a new code (`status.py code belge` → `JOB-205-BELGE-v1`) and appends a line to the mailbox with
-   `status.py msg belge ...`. Writing happens under a lock.
-2. `mailbox_wait.py`, running in `belge`'s Stop hook, sees the new line within seconds. The line is neither a pure
+1. `analysis` takes a new code (`status.py code writer` → `JOB-205-WRITER-v1`) and appends a line to the mailbox with
+   `status.py msg writer ...`. Writing happens under a lock.
+2. `mailbox_wait.py`, running in `writer`'s Stop hook, sees the new line within seconds. The line is neither a pure
    thank-you nor a repeat, so it exits with code 2.
-3. Thanks to `asyncRewake`, Claude Code wakes `belge` and shows it the hook's note.
-4. `belge` reads the mail with `status.py inbox belge` (the read count moves on), sets its board line to `busy` and
+3. Thanks to `asyncRewake`, Claude Code wakes `writer` and shows it the hook's note.
+4. `writer` reads the mail with `status.py inbox writer` (the read count moves on), sets its board line to `busy` and
    starts.
-5. When done, `belge` writes one RESULT with the same code to `analiz`'s mailbox. The same path now runs the other way.
+5. When done, `writer` writes one RESULT with the same code to `analysis`'s mailbox. The same path now runs the other way.
 
 If the session is closed or the app has paused it, step 2 does not happen. Then:
 

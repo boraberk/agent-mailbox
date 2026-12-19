@@ -73,7 +73,8 @@ denetleyen ajandır.
   doğrulayanı sonuç notunda belirt. Küçük, salt okunur ve tek seferlik betikler muaftır.
   *Neden:* puanlama betiğindeki küçük bir hata (ör. satır sonu farkını hata saymak) bütün sonucu yanlış çıkarır.
 - **K14. Kullanım sınırına yaklaşınca devret.** Kullanım payını (ör. saatlik ve haftalık plan sınırı) uzun bir işe
-  başlamadan ve uzun işlerde ara ara kontrol et. Pay %98'e varınca yeni iş başlatma; devir notu yaz (yapılan, kalan,
+  başlamadan ve uzun işlerde ara ara kontrol et. Pay %90'a varınca uzun iş başlatma ve devir notunu hazırlamaya
+  başla (ön uyarı: kullanım birkaç dakikada %10-20 artabilir). Pay %98'e varınca yeni iş başlatma; devir notu yaz (yapılan, kalan,
   sıradaki adım, dosyalar, kanıt, çalışan işler ve kaynak ayrımları) ve pano satırını güncelle. Sıfırlanmayı
   bekleyemeyecek işi, payı ayrı olan başka bir ekibe (başka bir asistan) devret ve onun kutusuna REQUEST (istek) mesajı yaz; alan
   yoksa kullanıcıya bildir. Devir, pay dolmadan bitmiş olsun.

@@ -73,7 +73,8 @@ output of `status.py show`. A **verifier** is an agent that checks a script or r
   *Why:* one small bug in a scoring script (e.g. counting a line-ending difference as an error) makes the whole
   result wrong.
 - **K14. Hand over before the usage limit.** Check the usage quota (e.g. hourly and weekly plan limits) before a long
-  job and from time to time during it. At 98 %, start no new work; write a handover note (done, left, next step,
+  job and from time to time during it. At 90 %, start no long job and begin the handover note (early warning:
+  usage can rise 10-20 % within minutes). At 98 %, start no new work; write a handover note (done, left, next step,
   files, evidence, running jobs and resource claims) and update your board line. Hand work that cannot wait for the
   reset to another team with a separate quota (another assistant) by writing a REQUEST to its mailbox; if
   there is none, tell the user. Finish the handover before the quota runs out.

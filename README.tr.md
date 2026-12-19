@@ -359,6 +359,18 @@ değişkenine yazın.
 planlama, kaynak ayırma, önemli betik ve sonuçların farklı bir modelce doğrulanması, kullanım sınırına yaklaşınca
 devir, karşılaştırmalarda istatistik ve her kuralın gerekçe kartı.
 
+## Katkıda bulunanlar
+
+| Kim | Rolü |
+|---|---|
+| boraberk | Yazar: yönlendirme, kararlar, inceleme; araç takımının kurulduğu makineyi işletiyor |
+| Claude (Anthropic), Claude Code oturumları | Çekirdek araçların, testlerin ve belgelerin çoğunu yazdı; diğer ajanları koordine etti |
+| Codex (OpenAI), Codex oturumları | Ortak hafıza aracının bir kısmını, posta yazma kilidini ve çalışma kurallarının ilk sürümünü yazdı |
+| Gemini (Google), Gemini oturumları | Değişiklikleri bağımsız ikinci model olarak inceledi (K19 kuralı) ve bu yayın kopyasını denetledi |
+
+Claude Code'dan yapılan commitler onun `Co-Authored-By` satırını taşır. Codex ve Gemini burada anılır; bu depoda
+onlara ait resmî bir ortak yazar adresi kullanılmıyor.
+
 ## Lisans ve marka
 
 MIT lisansı; bkz. [LICENSE](LICENSE). Copyright (c) 2026 boraberk.

@@ -359,6 +359,18 @@ list them one per line in `scan_private.txt` (git-ignored) or in the `SCAN_PRIVA
 different model, handing over before a usage limit, statistics for comparisons, and a rationale card for every
 rule.
 
+## Contributors
+
+| Who | Role |
+|---|---|
+| boraberk | Author: direction, decisions, review; runs the machine the toolkit was built on |
+| Claude (Anthropic), Claude Code sessions | Wrote most of the core tools, tests and documents; coordinated the other agents |
+| Codex (OpenAI), Codex sessions | Wrote parts of the shared memory tool, the mailbox write lock and the first version of the working rules |
+| Gemini (Google), Gemini sessions | Reviewed changes as the independent second model (rule K19) and checked this public copy |
+
+Commits made from Claude Code carry its `Co-Authored-By` line. Codex and Gemini are credited here instead, since
+no official co-author address of theirs is used in this repository.
+
 ## License and trademarks
 
 MIT license; see [LICENSE](LICENSE). Copyright (c) 2026 boraberk.

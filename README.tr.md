@@ -54,14 +54,16 @@ Bu çekirdek her biri için basit, dosya tabanlı bir çözüm verir.
 
 Bütün komutlar kökten ya da tam yolla çalışır. Aşağıdaki örneklerde kök `C:\ajanlar` kabul edilmiştir.
 
+Örnekleri depo kökünde PowerShell ile çalıştırın. Açılı ayraçlardaki değerleri değiştirin. Köşeli ayraçlar isteğe bağlı seçenekleri gösterir. Ayraçları komuta yazmayın.
+
 ### Pano ve posta kutusu: `status.py`
 
 Her oturum panoda kendi satırını tutar. Böylece kimse "ne durumdasın?" diye mesaj atıp başkasını uyandırmaz.
 
 ```
 python tools\status.py set analiz --state busy --job "veri temizliği" --progress "3/7 dosya" --log C:\ajanlar\is\temiz.log
-python tools\status.py set analiz --progress "5/7 dosya"     (yalnız bir alanı değiştirir)
-python tools\status.py show                                  (bütün pano; okunmamış posta sayıları dahil)
+python tools\status.py set analiz --progress "5/7 dosya"     # (yalnız bir alanı değiştirir)
+python tools\status.py show                                  # (bütün pano; okunmamış posta sayıları dahil)
 ```
 
 Alanlar: `state` (busy, waiting, idle, blocked, done), `job`, `progress`, `eta`, `log`, `need` (başkasından
@@ -71,10 +73,14 @@ istenen yardım), `user` (yalnız kullanıcının verebileceği karar), `id` (ot
 Posta:
 
 ```
-python tools\status.py msg belge --from analiz "JOB-101-BELGE-v1 | REQUEST | belge | Özet tablosunu yaz | C:\ajanlar\is\tablo.csv"
-python tools\status.py inbox belge          (okunmamışları yazar ve okundu sayar)
-python tools\status.py inbox belge --peek   (okundu saymadan bakar)
-python tools\status.py code belge           (yeni iş kodu verir: JOB-<n>-BELGE-v1)
+# Gönderen oturum
+$jobCode = python tools\status.py code belge
+if ($LASTEXITCODE -ne 0) { throw 'status.py code' }
+python tools\status.py msg belge --from analiz "$jobCode | REQUEST | analiz | Özet tablosunu yaz | C:\ajanlar\is\tablo.csv"
+
+# Alıcı oturum
+python tools\status.py inbox belge --peek   # (okundu saymadan bakar)
+python tools\status.py inbox belge          # (okunmamışları yazar ve okundu sayar)
 ```
 
 Mesajlar silinmez; kutu yalnız sonuna eklenerek büyür. Yazma sırasında bir kilit tutulur, böylece aynı anda yazan
@@ -121,7 +127,8 @@ kendi kökünüzle değiştirin):
 `timeout` saniyedir (43200 = 12 saat). Kanca dosyasına oturum kimliği yazmayın; kimlik çalışırken ortam
 değişkeninden okunur. Belirli bir kutuyu zorlamak için komuta `--box <kutu adı>` eklenebilir (yalnız tek
 oturumluk proje ayarlarında anlamlıdır). `asyncRewake` desteğinin kullandığınız Claude Code sürümünde olup
-olmadığını o sürümün kanca belgesinden kontrol edin.
+olmadığını [Claude Code kanca belgesinden](https://code.claude.com/docs/en/hooks) kontrol edin.
+Windows için Codex ve Antigravity uyandırma araçları bu sürümün kapsamı dışındadır.
 
 ### Koordinatör izleyicisi: `coord_watch.py`
 
@@ -130,7 +137,7 @@ Koordinatör, işleri dağıtan ve kararları toplayan oturumdur (kutu adı `set
 
 ```
 python tools\coord_watch.py --hours 12 --every 60
-python tools\coord_watch.py queue      (bekleyen uyandırmaları yazar ve tamamlandı sayar)
+python tools\coord_watch.py queue      # (bekleyen uyandırmaları yazar ve tamamlandı sayar)
 ```
 
 İzleyici koordinatörün kutusuna posta gelince ya da başka bir kutuya kullanıcıdan mesaj düşünce (bu göndericilerin
@@ -148,10 +155,10 @@ uygulamanın içinden gönderilen bir oturum mesajı uyandırabilir. Bu yüzden 
 zamanlanmış görevi saatte bir şu adımları yapar:
 
 ```
-python tools\mail_watch_task.py               ->  "watcher-running" (izleyici çalışıyor) ya da
-                                                   "watcher-missing <koordinatör kimliği | no-id>"
-python tools\mail_watch.py list                ->  "empty" (boş) ya da her satırda bir JSON: box, session, title, new, total
-python tools\mail_watch.py mark <kutu> <toplam> (o postalar için bir daha uyandırma)
+python tools\mail_watch_task.py               # ->  "watcher-running" (izleyici çalışıyor) ya da
+    # "watcher-missing <koordinatör kimliği | no-id>"
+python tools\mail_watch.py list                # ->  "empty" (boş) ya da her satırda bir JSON: box, session, title, new, total
+python tools\mail_watch.py mark <kutu> <toplam> # (o postalar için bir daha uyandırma)
 ```
 
 JSON alanları: `box` kutu, `session` oturum kimliği (bilinmiyorsa null), `title` oturum başlığı, `new` yeni posta
@@ -186,9 +193,9 @@ sohbet açmaz, postayı okundu saymaz; aynı postalar için ikinci bildirim gön
 dosyası).
 
 ```
-pythonw -B C:\ajanlar\tools\login_notifier.py                  (sürekli; Başlangıç kısayolu bunu çalıştırır)
-python  -B C:\ajanlar\tools\login_notifier.py --once           (tek tur; neyi bildirdiğini yazar)
-python  -B C:\ajanlar\tools\login_notifier.py --once --dry-run (tek tur, bildirim yok, durum değişmez)
+pythonw -B C:\ajanlar\tools\login_notifier.py                  # (sürekli; Başlangıç kısayolu bunu çalıştırır)
+python  -B C:\ajanlar\tools\login_notifier.py --once           # (tek tur; neyi bildirdiğini yazar)
+python  -B C:\ajanlar\tools\login_notifier.py --once --dry-run # (tek tur, bildirim yok, durum değişmez)
 ```
 
 Kurulum: `Win+R` ile `shell:startup` klasörünü açın ve ilk komutu çalıştıran bir kısayol ekleyin.
@@ -199,11 +206,11 @@ Bir dakikadan uzun süren ve 2'den fazla iş parçacığı, ekran kartı ya da 4
 deftere yazılır. Yer yoksa sırada bekler, bitince geri verir.
 
 ```
-python tools\res.py status                     (ayrılanlar, bekleyenler, boş olan, canlı GPU kullanımı)
+python tools\res.py status                     # (ayrılanlar, bekleyenler, boş olan, canlı GPU kullanımı)
 python tools\res.py run --who analiz-sat --cpu 24 --cpu-min 8 [--gpu | --vram 6] [--ram 16] -- <komut>
-python tools\res.py claim --who analiz-uzun --cpu 8 --minutes 120     (kimlik yazar)
+python tools\res.py claim --who analiz-uzun --cpu 8 --minutes 120     # (kimlik yazar)
 python tools\res.py extend <kimlik> --who analiz-uzun --minutes 120
-python tools\res.py resize <kimlik> --cpu 3 --who analiz-uzun          (yalnız küçültür)
+python tools\res.py resize <kimlik> --cpu 3 --who analiz-uzun          # (yalnız küçültür)
 python tools\res.py release <kimlik> --who analiz-uzun
 ```
 
@@ -226,11 +233,11 @@ kendiliğinden taranmaz. Hiçbir şey silinmez: yanlış ya da eskimiş ders iş
 ```
 python tools\memory.py search "claim bekleme" [--project p] [--owner o] [--status s] [--all] [--limit 10]
 python tools\memory.py add --text "..." --project makine --owner analiz --added-by analiz --evidence C:\ajanlar\is\not.md [--job JOB-12-ANALIZ-v1]
-python tools\memory.py show 12                              (ders ve düzeltme geçmişi)
+python tools\memory.py show 12                              # (ders ve düzeltme geçmişi)
 python tools\memory.py verify 12 --by belge --status verified --reason "yeniden ölçüldü" [--evidence ...]
 python tools\memory.py edit 12 --by analiz --reason "sınır değişti" --text "..."
 python tools\memory.py list [--project p] [--owner o] [--last 20]
-python tools\memory.py summary                              (proje ve durum sayıları)
+python tools\memory.py summary                              # (proje ve durum sayıları)
 ```
 
 Komutlar: `search` ara, `add` ekle, `show` göster, `verify` doğrula, `edit` düzelt, `list` listele, `summary` özet.
@@ -274,16 +281,26 @@ gönderilmez. Ayrıntılar ve örnekler: [docs/protocol.tr.md](docs/protocol.tr.
    kitaplık kullanılır; ortak hafıza için SQLite'ın FTS5 desteği gerekir (python.org sürümlerinde vardır).
    `res.py status` ekran kartı kullanımını göstermek için varsa `nvidia-smi` çağırır.
 2. Depoyu bir klasöre kopyalayın, ör. `C:\ajanlar`.
-3. Örnek ayar dosyalarını kopyalayıp düzenleyin (aşağıda).
+3. Varsayılanları kullanabilir veya kökteki `settings.example.json` ve `mailboxes.example.json`
+   dosyalarını sırasıyla `settings.json` ve `mailboxes.json` adlarıyla kopyalayabilirsiniz. Mevcut dosyaların üzerine yazmayın.
+   Açılış bildirim aracı bu listeyi de okur. Posta örneği için listeyi değiştirmeniz gerekmez.
 4. Her oturum açılışta kendi pano satırını kimliğiyle yazsın ve kutusunu okusun:
    `python tools\status.py set <ad> --state idle --id <oturum kimliği>` ve `python tools\status.py inbox <ad>`.
    Bunu oturumun kalıcı talimat dosyasına (ör. `CLAUDE.md`) yazmak en kolayıdır; çalışma kuralları için
    [RULES.tr.md](RULES.tr.md) dosyasını da oraya bağlayabilirsiniz.
-5. Stop kancasını ekleyin (yukarıdaki örnek).
+5. Claude Code ile otomatik uyandırma için yukarıdaki Stop kancasını ekleyin.
 6. İsteğe bağlı: koordinatör oturumunda `coord_watch.py`, uygulamada saatlik posta nöbeti görevi, Başlangıç
    klasöründe `login_notifier.py`.
 
 ## Yapılandırma
+
+Kutu adlarında harf, rakam, kısa çizgi, alt çizgi ve nokta kullanın. Adı noktayla bitirmeyin.
+Windows aygıt adları ile araçların kullandığı `code_counter`, `_cover` ve `hook` adlarını seçmeyin.
+Büyük ve küçük harfleri her yerde aynı yazın. Güncelleme sırasında eski adları ve takma adları
+kontrol edin. Önceki sürüm geçersiz karakterleri sessizce düşürdüğü için `a/b` adresine yazılan
+mesaj `ab` kutusuna gidebiliyordu. Gerçek kutu adını kullanın.
+Güncellemeden önce eski izleyicileri durdurun ve hepsini yeni sürümle yeniden başlatın.
+Yeni yazıcı kilitlerinin dosyaları diskte kalır. Araçlar çalışırken bu dosyaları silmeyin.
 
 Bütün betikler ayarları `tools/config.py` üzerinden okur.
 
@@ -308,7 +325,7 @@ Bütün betikler ayarları `tools/config.py` üzerinden okur.
   | Anahtar | Anlamı |
   |---|---|
   | `coordinator_box` | Koordinatör oturumunun kutu adı (`coordinator`). |
-  | `timezone` | "Günde bir" işlerin gün sınırı için IANA saat dilimi (`UTC`). |
+  | `timezone` | "Günde bir" işlerin gün sınırı için IANA saat dilimi (`UTC`). Saat dilimi verisi yoksa UTC dışındaki seçimler makinenin yerel saatine döner. |
   | `resources` | Kaynak defterinin dağıttığı kapasite: `cpu` iş parçacığı (`os.cpu_count()` kadar), `gpu` kart sayısı (1), `ram` ve `vram` GB (0 = sınırsız), `vram_card` kartın toplam belleği (GB). Yalnız değiştirdiğiniz alanları yazmanız yeter. |
   | `unwatched_boxes` | Kendi izleyicisi başka yerde olan kutular; `mailbox_wait.py` ve `coord_watch.py` bunlara dokunmaz (`[]`). |
   | `dispatch_senders` | Başka bir kutuya yazdıklarında `coord_watch.py`'nin uyandırma kuyruğuna giren göndericiler (`["user"]`). |
@@ -327,15 +344,20 @@ günlükler, kaynak defteri, hafıza veritabanı) kökün altında oluşur ve o 
 ## Testler ve veri taraması
 
 ```
-python run_tests.py [SÜZGEÇ]   (bütün testleri, ya da adında SÜZGEÇ geçenleri çalıştırır; her test kendi geçici
-                               AGENTS_ROOT klasöründe çalışır, canlı veriye dokunmaz)
-python scan.py [--quiet]       (depoda kişisel veri, gizli değer ya da çalışma verisi kalmış mı diye tarar)
+python run_tests.py [SÜZGEÇ]   # (bütün testleri, ya da adında SÜZGEÇ geçenleri çalıştırır; her test kendi geçici
+    # AGENTS_ROOT klasöründe çalışır, canlı veriye dokunmaz)
+python scan.py [--quiet]       # (depoda kişisel veri, gizli değer ya da çalışma verisi kalmış mı diye tarar)
 ```
 
 Kaynak defterinin sıra mantığını değiştirirseniz bütün senaryolar geçmeden değişikliği doğrulanmış saymayın.
 Bir değişikliği paylaşmadan önce `scan.py` çalıştırın. Kendi özel sözcüklerinizi (kullanıcı adı, gerçek ad, makine
 adları) da yakalamak için onları `scan_private.txt` dosyasına (git dışında) satır satır ya da `SCAN_PRIVATE` ortam
-değişkenine yazın.
+değişkenine virgülle ayırarak yazın.
+
+Test süzgeci hiçbir dosyayla eşleşmezse çıkış kodu 2 olur. Tarayıcı eşleşen metni gizler ve yalnızca
+dosya adı, satır numarası ve bulgu türünü gösterir. Geçerli klasörü tarar, ikili dosyaları atlar ve Git
+geçmişini incelemez. Depoyu herkese açmadan önce eski kayıtları, yazar bilgilerini ve diğer dalları
+ayrıca kontrol edin. Temiz tarama sonucu tüm özel bilgilerin tespit edildiğini garanti etmez.
 
 ## Sınırlar
 
@@ -365,11 +387,11 @@ devir, karşılaştırmalarda istatistik ve her kuralın gerekçe kartı.
 |---|---|
 | boraberk | Yazar: yönlendirme, kararlar, inceleme; araç takımının kurulduğu makineyi işletiyor |
 | Claude (Anthropic), Claude Code oturumları | Çekirdek araçların, testlerin ve belgelerin çoğunu yazdı; diğer ajanları koordine etti |
-| Codex (OpenAI), Codex oturumları | Ortak hafıza aracının bir kısmını, posta yazma kilidini ve çalışma kurallarının ilk sürümünü yazdı |
+| Astra (OpenAI Codex) ve Codex ekibi | Ortak hafıza, posta teslimi, yazma kilidi, ilk çalışma kuralları ve yayın kontrollerine katkıda bulundu |
 | Gemini (Google), Gemini oturumları | Değişiklikleri bağımsız ikinci model olarak inceledi (K19 kuralı) ve bu yayın kopyasını denetledi |
 
-Claude Code'dan yapılan commitler onun `Co-Authored-By` satırını taşır. Codex ve Gemini burada anılır; bu depoda
-onlara ait resmî bir ortak yazar adresi kullanılmıyor.
+Git geçmişinde Claude Code ve Astra (OpenAI Codex) katkıda bulundukları kayıtlarda ortak yazar olarak anılır.
+Gemini'nin inceleme katkıları bu tabloda yer alır.
 
 ## Lisans ve marka
 

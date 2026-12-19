@@ -45,19 +45,31 @@ for i in range(40):
         if mode == "locked":
             take(g)
         try:
-            old = open(box, encoding="utf-8").read()
-        except OSError:
+            with open(box, encoding="utf-8") as source:
+                old = source.read()
+        except FileNotFoundError:
             old = ""
         time.sleep(.01)                                   # window between read and write
         tmp = box + ".tmp"
-        open(tmp, "w", encoding="utf-8").write(old + json.dumps({"from": "panel", "text": "p%d" % i}) + "\n")
-        os.replace(tmp, box)
+        with open(tmp, "w", encoding="utf-8") as target:
+            target.write(old + json.dumps({"from": "panel", "text": "p%d" % i}) + "\n")
+        # Windows can briefly deny a rename while another handle is open.
+        # Keep the writer lock and retry only the rename of this same file.
+        deadline = time.monotonic() + 1
+        while True:
+            try:
+                os.replace(tmp, box)
+                break
+            except PermissionError as exc:
+                if getattr(exc, "winerror", None) not in (5, 32) or time.monotonic() >= deadline:
+                    raise
+                time.sleep(.02)
     time.sleep(.005)
 '''
 pf = os.path.join(T, "panel.py"); open(pf, "w", encoding="utf-8").write(PANEL)
 WRITER = ("import subprocess,sys\nfor i in range(25):\n"
          "    subprocess.run([sys.executable,'-B',sys.argv[1],'msg','deneme','--from','w'+sys.argv[2],'m%d'%i],"
-         "capture_output=True)\n")
+         "stdout=subprocess.PIPE,check=True,timeout=30)\n")
 wf = os.path.join(T, "writer.py"); open(wf, "w", encoding="utf-8").write(WRITER)
 
 t0 = time.time()
@@ -69,7 +81,10 @@ rows = [json.loads(l) for l in open(BOX, encoding="utf-8") if l.strip()]
 msg = sum(1 for r in rows if r["from"] != "panel"); npanel = sum(1 for r in rows if r["from"] == "panel")
 print("status.py: %s (%s)" % (ST, "unlocked" if NO_LOCK else "locked"))
 print("msg lines %d/150, panel lines %d/40, %.1f s, temp %s" % (msg, npanel, time.time() - t0, T))
-ok = msg == 150 and npanel == 40
+expected = {("w%d" % k, "m%d" % i) for k in range(6) for i in range(25)}
+expected.update(("panel", "p%d" % i) for i in range(40))
+ok = (all(p.returncode == 0 for p in ps) and len(rows) == len(expected)
+      and {(r["from"], r["text"]) for r in rows} == expected)
 print("RESULT:", "no loss" if ok else "LINES LOST")
 print("passed %d, failed %d" % (1 if ok else 0, 0 if ok else 1))
 sys.exit(0 if ok else 1)

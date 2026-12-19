@@ -6,7 +6,7 @@ fresh temporary folder, as a second guard.
 
 Use:  python run_tests.py            (all tests)
       python run_tests.py memory     (only test files whose name contains "memory")
-Exit code: 0 when every test file passed, else 1. Standard library only.
+Exit codes: 0 for success, 1 for test failures, 2 for bad arguments or no matching tests.
 """
 import os
 import re
@@ -42,9 +42,15 @@ def counts(out):
 
 
 def main(argv):
+    if len(argv) > 1:
+        print("Usage: python run_tests.py [FILTER]", file=sys.stderr)
+        return 2
     pick = argv[0] if argv else ""
     files = sorted(f for f in os.listdir(TOOLS)
                    if (f.endswith("_test.py") or f == "res_selftest.py") and pick in f)
+    if not files:
+        print("No test files matched the filter.", file=sys.stderr)
+        return 2
     total_p = total_f = bad_files = 0
     for f in files:
         env = dict(os.environ, AGENTS_ROOT=tempfile.mkdtemp(prefix="run_tests_"), PYTHONDONTWRITEBYTECODE="1")

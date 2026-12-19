@@ -49,7 +49,7 @@ The coordinator gives the analysis session a job:
 
 ```
 python tools\status.py code analysis
-  -> JOB-101-ANALYSIS-v1
+# -> JOB-101-ANALYSIS-v1
 python tools\status.py msg analysis --from coordinator "JOB-101-ANALYSIS-v1 | REQUEST | coordinator | Count missing rows in the three measurement files; accept: count per file and method | C:\agents\jobs\101\input"
 ```
 
@@ -144,9 +144,9 @@ messages, messages from the user and unclear content always wake. A filtered mes
 ### 4.4 Reading
 
 ```
-python tools\status.py inbox lab           prints unread messages and marks them read
-python tools\status.py inbox lab --peek    looks without marking (for a check in the middle of a turn)
-python tools\status.py inbox lab --all     prints read messages too
+python tools\status.py inbox lab           # prints unread messages and marks them read
+python tools\status.py inbox lab --peek    # looks without marking (for a check in the middle of a turn)
+python tools\status.py inbox lab --all     # prints read messages too
 ```
 
 The read state is a single number in a separate file (`inbox\lab.read`: how many lines have been read). Messages

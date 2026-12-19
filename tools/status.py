@@ -93,13 +93,42 @@ def _old_names():
 OLD_NAMES = _old_names()
 
 
-def path_of(name):
-    name = OLD_NAMES.get(name, name)
-    safe = "".join(c for c in name if c.isalnum() or c in "-_.")
-    if not safe or not safe.strip("."):          # empty or only dots ("." / "..") is not a board name
+def valid_name(name):
+    """Keep names lossless and portable, including names restored from settings."""
+    if not isinstance(name, str) or not name or name.endswith("."):
+        return False
+    if not all(c.isalnum() or c in "-_." for c in name):
+        return False
+    if name.casefold() in {"code_counter", "_cover", "hook"}:
+        return False  # counter file, dispatch state and hook.log
+    return not re.fullmatch(r"con|prn|aux|nul|(?:com|lpt)[0-9¹²³]", name.split(".", 1)[0], re.I)
 
-        sys.exit("bad name: %r" % name)
-    return os.path.join(BOARD, safe + ".json")
+
+def mapped_name(name):
+    if not valid_name(name):
+        return None
+    target = OLD_NAMES.get(name, name)
+    if not valid_name(target) or target in OLD_NAMES:
+        return None
+    if os.name == "nt":
+        if any(k != name and k.casefold() == name.casefold() for k in OLD_NAMES):
+            return None
+        for directory, suffix in ((BOARD, ".json"), (INBOX, ".jsonl"), (INBOX, ".read")):
+            path = os.path.join(directory, target + suffix)
+            if os.path.exists(path) and os.path.basename(os.path.realpath(path)) != target + suffix:
+                return None
+    return target
+
+
+def canonical_name(name):
+    target = mapped_name(name)
+    if target is None:
+        sys.exit("bad or conflicting name: %r" % name)
+    return target
+
+
+def path_of(name):
+    return os.path.join(BOARD, canonical_name(name) + ".json")
 
 
 def load(path):
@@ -110,13 +139,26 @@ def load(path):
         return None
 
 
+def replace_file(tmp, path):
+    """Retry a transient Windows sharing violation without repeating a write."""
+    deadline = time.monotonic() + 1
+    while True:
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError as exc:
+            if getattr(exc, "winerror", None) not in (5, 32) or time.monotonic() >= deadline:
+                raise
+            time.sleep(.02)
+
+
 def save(path, data):
     os.makedirs(BOARD, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=BOARD, suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=1)
-        os.replace(tmp, path)                # atomic: a reader never sees half a file
+        replace_file(tmp, path)
     except BaseException:
         try:
             os.remove(tmp)                   # do not leave a half-written .tmp behind
@@ -129,9 +171,9 @@ def entries():
     out = []
     if os.path.isdir(BOARD):
         for fn in sorted(os.listdir(BOARD)):
-            if fn.endswith(".json") and fn not in NOT_ENTRIES:
+            if fn.endswith(".json") and fn not in NOT_ENTRIES and valid_name(fn[:-5]):
                 d = load(os.path.join(BOARD, fn))
-                if d:
+                if isinstance(d, dict) and valid_name(d.get("name", fn[:-5])):
                     d.setdefault("name", fn[:-5])
                     out.append(d)
     return out
@@ -158,29 +200,55 @@ def inbox_paths(name):
     return os.path.join(INBOX, safe + ".jsonl"), os.path.join(INBOX, safe + ".read")
 
 
+def read_records(path):
+    """Decode each line independently so a torn UTF-8 write cannot hide later mail."""
+    records = []
+    try:
+        with open(path, "rb") as f:
+            for line in f:
+                try:
+                    row = json.loads(line.decode("utf-8"))
+                except ValueError:
+                    continue
+                if isinstance(row, dict):
+                    records.append(row)
+    except FileNotFoundError:
+        pass
+    return records
+
+
+def append_record(path, record):
+    data = (json.dumps(record, ensure_ascii=False) + "\n").encode("utf-8")
+    with mailbox_writer(), open(path, "a+b") as f:
+        if os.name == "nt" and os.path.basename(os.path.realpath(path)) != os.path.basename(path):
+            raise ValueError("mailbox name changed")
+        if f.seek(0, os.SEEK_END):
+            f.seek(-1, os.SEEK_END)
+            if f.read(1) != b"\n":
+                data = b"\n" + data
+        f.write(data)
+
+
+def read_count(mark):
+    try:
+        with open(mark, encoding="utf-8") as f:
+            return max(0, int(f.read().strip() or 0))
+    except (FileNotFoundError, ValueError):
+        return 0
+
+
 def inbox_read(name):
     """(all messages, number already read)"""
     box, mark = inbox_paths(name)
-    msgs = []
-    try:
-        with open(box, encoding="utf-8") as f:
-            for line in f:
-                try: msgs.append(json.loads(line))
-                except ValueError: pass
-    except OSError:
-        pass
-    try:
-        with open(mark, encoding="utf-8") as f: seen = int(f.read().strip() or 0)
-    except (OSError, ValueError):
-        seen = 0
-    return msgs, min(seen, len(msgs))
+    msgs = read_records(box)
+    return msgs, min(read_count(mark), len(msgs))
 
 
 def unread_counts():
     out = {}
     if os.path.isdir(INBOX):
         for fn in os.listdir(INBOX):
-            if fn.endswith(".jsonl") and fn[:-6] not in OLD_NAMES:   # an old name's file is an archive
+            if fn.endswith(".jsonl") and mapped_name(fn[:-6]) == fn[:-6]:
                 msgs, seen = inbox_read(fn[:-6])
                 if len(msgs) > seen: out[fn[:-6]] = len(msgs) - seen
     return out
@@ -283,9 +351,9 @@ def highest_code():
     top = 0
     if os.path.isdir(INBOX):
         for fn in os.listdir(INBOX):
-            if not fn.endswith(".jsonl") or fn[:-6].endswith("-test"):
+            if not fn.endswith(".jsonl") or fn[:-6].endswith("-test") or not valid_name(fn[:-6]):
                 continue
-            for r in inbox_read(fn[:-6])[0]:
+            for r in read_records(os.path.join(INBOX, fn)):
                 m = re.match(r"\s*JOB-(\d+)", str(r.get("text", "")))
                 if m:
                     top = max(top, int(m.group(1)))
@@ -295,22 +363,9 @@ def highest_code():
 def new_code(box):
     safe = os.path.basename(path_of(box))[:-5]
     os.makedirs(BOARD, exist_ok=True)
-    for _ in range(200):                               # wait up to ~10 s for the lock
-        try:
-            fd = os.open(CODE_LOCK, os.O_CREAT | os.O_EXCL | os.O_WRONLY); break
-        except FileExistsError:
-            try:
-                if time.time() - os.path.getmtime(CODE_LOCK) > 30: os.remove(CODE_LOCK)   # left by a crash
-            except OSError:
-                pass
-            time.sleep(0.05)
-    else:
-        sys.exit("code: lock busy: %s" % CODE_LOCK)
-    try:
+    with file_lock(CODE_LOCK, timeout=10):
         n = max((load(CODE_FILE) or {}).get("last", 0), highest_code()) + 1
         save(CODE_FILE, {"last": n, "box": safe, "at": time.strftime("%Y-%m-%d %H:%M:%S")})
-    finally:
-        os.close(fd); os.remove(CODE_LOCK)
     return "JOB-%d-%s-v1" % (n, safe.upper())
 
 
@@ -350,22 +405,27 @@ def show(stale_h, as_json, out=sys.stdout):
         out.write("== Memory quality ==\n   (summary unreadable: %s)\n" % str(e)[:120])
 
 
-@contextmanager
 def mailbox_writer():
     """Hold the first byte of INBOX/.lock/writer.lock while a mailbox is written (shared by every writer).
     The lock folder and file are checked to be a plain folder / a plain file (no link or reparse point), so a
     planted link cannot redirect the lock."""
+    return file_lock(os.path.join(INBOX, ".lock", "writer.lock"))
+
+
+@contextmanager
+def file_lock(filename, timeout=4):
+    """Lock the open file, not its timestamp. The OS releases it on process exit."""
     from pathlib import Path
     import stat
 
     reparse = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)
-    folder = Path(INBOX).absolute() / ".lock"
+    path = Path(filename).absolute()
+    folder = path.parent
     folder.mkdir(parents=True, exist_ok=True)
     for part in (folder.parent, folder):
         info = part.lstat()
         if not stat.S_ISDIR(info.st_mode) or getattr(info, "st_file_attributes", 0) & reparse:
             raise OSError("msg: invalid lock folder")
-    path = folder / "writer.lock"
 
     def verify():
         info = path.lstat()
@@ -381,7 +441,7 @@ def mailbox_writer():
     with path.open("a+b", buffering=0) as guard:
         if not os.path.samestat(verify(), os.fstat(guard.fileno())):
             raise OSError("msg: lock changed")
-        deadline = time.monotonic() + 4
+        deadline = time.monotonic() + timeout
         while True:
             try:
                 if os.name == "nt":
@@ -394,7 +454,7 @@ def mailbox_writer():
                 break
             except OSError:
                 if time.monotonic() >= deadline:
-                    raise OSError("msg: mailbox lock busy") from None
+                    raise TimeoutError("mailbox lock busy: %s" % path.name) from None
                 time.sleep(.02)
         if not os.path.samestat(verify(), os.fstat(guard.fileno())):
             raise OSError("msg: lock changed")
@@ -430,11 +490,12 @@ def main():
         print(new_code(a.box)); return
     if a.cmd == "msg":
         box, _ = inbox_paths(a.to)
+        if not valid_name(a.sender):
+            sys.exit("bad sender name")
         os.makedirs(INBOX, exist_ok=True)
         rec = {"at": time.strftime("%Y-%m-%d %H:%M:%S"), "from": a.sender, "text": " ".join(a.text)}
         if a.id: rec["id"] = a.id
-        with mailbox_writer(), open(box, "a", encoding="utf-8") as f:
-            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        append_record(box, rec)
         print("left for %s: %s" % (a.to, box)); return
     if a.cmd == "inbox":
         msgs, seen = inbox_read(a.name)
@@ -446,12 +507,16 @@ def main():
                                             " (%s)" % r["id"] if r.get("id") else "", r.get("text", "")))
         if not a.peek and len(msgs) > seen:
             _, mark = inbox_paths(a.name)
-            with open(mark, "w", encoding="utf-8") as f: f.write(str(len(msgs)))
+            sys.stdout.flush()
+            with mailbox_writer():
+                if read_count(mark) < len(msgs):
+                    save(mark, len(msgs))
         return
 
     if a.cmd == "set":
         p = path_of(a.name)
-        d = load(p) or {"name": a.name}
+        d = load(p) or {}
+        d["name"] = canonical_name(a.name)
         for f in FIELDS:
             v = getattr(a, f)
             if v is not None:

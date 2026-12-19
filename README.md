@@ -56,6 +56,8 @@ This core gives a simple, file-based answer to each.
 
 Every command runs from the root or by full path. The examples below assume the root is `C:\agents`.
 
+Run examples in PowerShell from the repository root. Replace angle-bracket placeholders. Square brackets mark optional arguments. Omit the brackets themselves.
+
 ### Board and mailbox: `status.py`
 
 Each session keeps its own line on the board, so nobody has to send a "what is your status?" message and wake
@@ -63,8 +65,8 @@ someone up.
 
 ```
 python tools\status.py set analysis --state busy --job "data cleaning" --progress "3/7 files" --log C:\agents\jobs\clean.log
-python tools\status.py set analysis --progress "5/7 files"     (changes only that field)
-python tools\status.py show                                  (the whole board, unread mail counts included)
+python tools\status.py set analysis --progress "5/7 files"     # (changes only that field)
+python tools\status.py show                                  # (the whole board, unread mail counts included)
 ```
 
 Fields: `state` (busy, waiting, idle, blocked, done), `job`, `progress`, `eta`, `log`, `need` (help wanted from
@@ -74,10 +76,14 @@ Each session writes only its own line.
 Mail:
 
 ```
-python tools\status.py msg writer --from analysis "JOB-101-WRITER-v1 | REQUEST | writer | Write the summary table | C:\agents\jobs\table.csv"
-python tools\status.py inbox writer          (prints unread messages and marks them read)
-python tools\status.py inbox writer --peek   (looks without marking)
-python tools\status.py code writer            (prints a new job code: JOB-<n>-WRITER-v1)
+# Sender session
+$jobCode = python tools\status.py code writer
+if ($LASTEXITCODE -ne 0) { throw 'status.py code' }
+python tools\status.py msg writer --from analysis "$jobCode | REQUEST | analysis | Write the summary table | C:\agents\jobs\table.csv"
+
+# Recipient session
+python tools\status.py inbox writer --peek   # (looks without marking)
+python tools\status.py inbox writer          # (prints unread messages and marks them read)
 ```
 
 Messages are never deleted; a mailbox only grows at the end. Writing holds a lock, so two sessions writing at the
@@ -124,8 +130,8 @@ with your own root):
 
 `timeout` is in seconds (43200 = 12 hours). Do not put a session id in the hook file; the id is read from the
 environment at run time. To force a particular mailbox add `--box <name>` to the command (only sensible in a
-single-session project settings file). Check your Claude Code version's hook documentation for `asyncRewake`
-support.
+single-session project settings file). Check the [Claude Code hooks reference](https://code.claude.com/docs/en/hooks)
+for `asyncRewake` support. The Windows Codex and Antigravity wake-up adapters are outside this release.
 
 ### Coordinator watcher: `coord_watch.py`
 
@@ -134,7 +140,7 @@ The coordinator is the session that hands out work and collects decisions (its m
 
 ```
 python tools\coord_watch.py --hours 12 --every 60
-python tools\coord_watch.py queue      (prints waiting wake-ups and marks them done)
+python tools\coord_watch.py queue      # (prints waiting wake-ups and marks them done)
 ```
 
 The watcher exits with code 0 when the coordinator gets mail, or when a message from the user (the list of such
@@ -151,9 +157,9 @@ After a reboot, or when the app pauses idle sessions, neither runs. A paused ses
 message sent from inside the app. So a local scheduled task of the Claude desktop app does this every hour:
 
 ```
-python tools\mail_watch_task.py               ->  "watcher-running" or "watcher-missing <coordinator id | no-id>"
-python tools\mail_watch.py list                ->  "empty" or one JSON object per line: box, session, title, new, total
-python tools\mail_watch.py mark <box> <total>  (do not wake again for those messages)
+python tools\mail_watch_task.py               # ->  "watcher-running" or "watcher-missing <coordinator id | no-id>"
+python tools\mail_watch.py list                # ->  "empty" or one JSON object per line: box, session, title, new, total
+python tools\mail_watch.py mark <box> <total>  # (do not wake again for those messages)
 ```
 
 JSON fields: `box` mailbox, `session` session id (or null if unknown), `title` session title, `new` new
@@ -188,9 +194,9 @@ a model, never opens a chat, never marks mail read, and does not notify twice fo
 runs (lock file).
 
 ```
-pythonw -B C:\agents\tools\login_notifier.py                  (continuous; the Startup shortcut runs this)
-python  -B C:\agents\tools\login_notifier.py --once           (one round; prints what it announced)
-python  -B C:\agents\tools\login_notifier.py --once --dry-run (one round, no notification, state unchanged)
+pythonw -B C:\agents\tools\login_notifier.py                  # (continuous; the Startup shortcut runs this)
+python  -B C:\agents\tools\login_notifier.py --once           # (one round; prints what it announced)
+python  -B C:\agents\tools\login_notifier.py --once --dry-run # (one round, no notification, state unchanged)
 ```
 
 Setup: open the `shell:startup` folder with `Win+R` and add a shortcut that runs the first command.
@@ -202,11 +208,11 @@ of memory is first written into the book. If there is no room it waits in a queu
 back.
 
 ```
-python tools\res.py status                     (claims, waiters, what is free, live GPU use)
+python tools\res.py status                     # (claims, waiters, what is free, live GPU use)
 python tools\res.py run --who analysis-sat --cpu 24 --cpu-min 8 [--gpu | --vram 6] [--ram 16] -- <command>
-python tools\res.py claim --who analysis-long --cpu 8 --minutes 120     (prints a claim id)
+python tools\res.py claim --who analysis-long --cpu 8 --minutes 120     # (prints a claim id)
 python tools\res.py extend <id> --who analysis-long --minutes 120
-python tools\res.py resize <id> --cpu 3 --who analysis-long              (only lowers)
+python tools\res.py resize <id> --cpu 3 --who analysis-long              # (only lowers)
 python tools\res.py release <id> --who analysis-long
 ```
 
@@ -229,11 +235,11 @@ automatically. Nothing is deleted: a wrong or outdated lesson is marked, and the
 ```
 python tools\memory.py search "claim wait" [--project p] [--owner o] [--status s] [--all] [--limit 10]
 python tools\memory.py add --text "..." --project machine --owner analysis --added-by analysis --evidence C:\agents\jobs\note.md [--job JOB-12-ANALYSIS-v1]
-python tools\memory.py show 12                             (one lesson and its edit history)
+python tools\memory.py show 12                             # (one lesson and its edit history)
 python tools\memory.py verify 12 --by writer --status verified --reason "measured again" [--evidence ...]
 python tools\memory.py edit 12 --by analysis --reason "limit changed" --text "..."
 python tools\memory.py list [--project p] [--owner o] [--last 20]
-python tools\memory.py summary                             (counts per project and status)
+python tools\memory.py summary                             # (counts per project and status)
 ```
 
 Statuses: `unverified` (default), `verified`, `wrong`, `stale`. The session that added a lesson cannot mark it
@@ -274,16 +280,25 @@ send "got it" or "thanks" messages. Details and examples: [docs/protocol.md](doc
    library is used; the shared memory needs SQLite with FTS5 (python.org builds include it). `res.py status` calls
    `nvidia-smi`, if present, to show GPU use.
 2. Copy the repository into a folder, e.g. `C:\agents`.
-3. Copy and edit the example settings files (below).
+3. Use the defaults or copy `settings.example.json` and `mailboxes.example.json` to `settings.json` and
+   `mailboxes.json` respectively in the root. Keep existing files. The sign-in notifier
+   also reads this list. The mail example works without editing it.
 4. Have each session write its board line with its id and read its mailbox when it starts:
    `python tools\status.py set <name> --state idle --id <session id>` and `python tools\status.py inbox <name>`.
    The easiest way is to put this into the session's standing instructions file (e.g. `CLAUDE.md`); you can link
    [RULES.md](RULES.md) (working rules) there too.
-5. Add the Stop hook (example above).
+5. For automatic wake-ups in Claude Code, add the Stop hook shown above.
 6. Optional: `coord_watch.py` in the coordinator session, the hourly mail-watch task in the app,
    `login_notifier.py` in the Startup folder.
 
 ## Configuration
+
+Use letters, digits, hyphens, underscores and dots in mailbox names. Do not end a name with a dot
+or use Windows device names. Reserve `code_counter`, `_cover` and `hook` for internal use. Use the
+same capitalization everywhere. When upgrading, check older names and aliases. Invalid characters
+previously disappeared silently, so `a/b` could reach `ab`. Use the actual mailbox name.
+Stop all old watchers before upgrading and restart them together. The new writer locks stay on disk.
+Do not remove a lock file while the toolkit is running.
 
 All scripts read their settings through `tools/config.py`.
 
@@ -308,7 +323,7 @@ All scripts read their settings through `tools/config.py`.
   | Key | Meaning |
   |---|---|
   | `coordinator_box` | The coordinator's mailbox name (`coordinator`). |
-  | `timezone` | IANA time zone for the day boundary of "once a day" jobs (`UTC`). |
+  | `timezone` | IANA time zone for the day boundary of "once a day" jobs (`UTC`). Without time zone data, non-UTC choices fall back to local machine time. |
   | `resources` | What the resource book hands out: `cpu` threads (all of `os.cpu_count()`), `gpu` cards (1), `ram` and `vram` GB (0 = not limited), `vram_card` the card's total memory in GB. A partial object is merged over the defaults. |
   | `unwatched_boxes` | Boxes watched elsewhere; `mailbox_wait.py` and `coord_watch.py` leave them alone (`[]`). |
   | `dispatch_senders` | Senders whose mail in another box makes `coord_watch.py` queue a wake-up (`["user"]`). |
@@ -327,14 +342,19 @@ All scripts read their settings through `tools/config.py`.
 ## Tests and data scan
 
 ```
-python run_tests.py [FILTER]   (runs all tests, or those whose name contains FILTER; each in its own temporary
-                               AGENTS_ROOT, so live data is never touched)
-python scan.py [--quiet]       (scans the repository for leftover personal data, secrets or runtime data)
+python run_tests.py [FILTER]   # (runs all tests, or those whose name contains FILTER; each in its own temporary
+    # AGENTS_ROOT, so live data is never touched)
+python scan.py [--quiet]       # (scans the repository for leftover personal data, secrets or runtime data)
 ```
 
 If you change the resource book's queue logic, do not treat the change as verified until every scenario passes.
 Run `scan.py` before sharing a change. To also catch your own private words (user name, real name, host names),
-list them one per line in `scan_private.txt` (git-ignored) or in the `SCAN_PRIVATE` environment variable.
+list them one per line in `scan_private.txt` (git-ignored) or separate them with commas in the `SCAN_PRIVATE` environment variable.
+
+A test filter that matches no files exits with code 2. The scanner reports file names, line numbers and
+categories without printing the matching text. It checks the current folder, skips binary files and does
+not inspect Git history. Before changing visibility, review previous commits, author metadata and other
+branches separately. A clean scan cannot guarantee that every private value was detected.
 
 ## Limitations
 
@@ -365,11 +385,11 @@ rule.
 |---|---|
 | boraberk | Author: direction, decisions, review; runs the machine the toolkit was built on |
 | Claude (Anthropic), Claude Code sessions | Wrote most of the core tools, tests and documents; coordinated the other agents |
-| Codex (OpenAI), Codex sessions | Wrote parts of the shared memory tool, the mailbox write lock and the first version of the working rules |
+| Astra (OpenAI Codex) and the Codex team | Contributed to shared memory, mailbox delivery and locking, the first working rules, and release checks |
 | Gemini (Google), Gemini sessions | Reviewed changes as the independent second model (rule K19) and checked this public copy |
 
-Commits made from Claude Code carry its `Co-Authored-By` line. Codex and Gemini are credited here instead, since
-no official co-author address of theirs is used in this repository.
+The Git history also credits Claude Code and Astra (OpenAI Codex) on commits they helped write.
+Gemini's review contributions are recorded here.
 
 ## License and trademarks
 

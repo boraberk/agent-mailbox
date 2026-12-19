@@ -50,7 +50,7 @@ Koordinatör, analiz oturumuna iş verir:
 
 ```
 python tools\status.py code analiz
-  -> JOB-101-ANALIZ-v1
+# -> JOB-101-ANALIZ-v1
 python tools\status.py msg analiz --from coordinator "JOB-101-ANALIZ-v1 | REQUEST | coordinator | Üç ölçüm dosyasındaki eksik satırları say, kabul: dosya başına sayı ve yöntem | C:\ajanlar\is\101\girdi"
 ```
 
@@ -145,9 +145,9 @@ test mesajları, kullanıcıdan gelenler ve belirsiz içerik her zaman uyandır�
 ### 4.4 Okuma
 
 ```
-python tools\status.py inbox deney           okunmamışları yazar, okundu sayar
-python tools\status.py inbox deney --peek    okundu saymadan bakar (tur ortasında ara kontrol için)
-python tools\status.py inbox deney --all     okunmuşları da yazar
+python tools\status.py inbox deney           # okunmamışları yazar, okundu sayar
+python tools\status.py inbox deney --peek    # okundu saymadan bakar (tur ortasında ara kontrol için)
+python tools\status.py inbox deney --all     # okunmuşları da yazar
 ```
 
 Okundu bilgisi ayrı bir dosyada tek sayı olarak tutulur (`inbox\deney.read`: kaç satırın okunduğu). Mesajlar

@@ -58,7 +58,8 @@ def list_boxes(live=None):
     titles = ln.read_json(ln.TITLES, {})
     out = []
     for box in ln.watched_boxes():
-        total, new = ln.real_new(box, d.get(box, 0))
+        prior = max(d.get(box, 0), ln.mailbox_wait.wake_count(box))
+        total, new = ln.real_new(box, prior)
         if not new or live(box):
             continue
         out.append({"box": box, "session": session_id(box), "title": titles.get(box, box),
@@ -67,9 +68,14 @@ def list_boxes(live=None):
 
 
 def mark(box, total):
-    d = ln.read_json(STATE, {})
-    d[box] = max(int(total), d.get(box, 0))
-    ln.write_json(STATE, d)
+    box = status.canonical_name(box)
+    total = int(total)
+    with status.mailbox_writer():
+        if not 0 <= total <= len(status.inbox_read(box)[0]):
+            raise ValueError("count outside mailbox")
+        d = ln.read_json(STATE, {})
+        d[box] = max(total, d.get(box, 0))
+        ln.write_json(STATE, d)
 
 
 def main(argv):
@@ -79,7 +85,11 @@ def main(argv):
         print("\n".join(json.dumps(x, ensure_ascii=False) for x in l) if l else "empty")
         return 0
     if argv[:1] == ["mark"] and len(argv) == 3:
-        mark(argv[1], argv[2])
+        try:
+            mark(argv[1], argv[2])
+        except ValueError:
+            print("invalid mailbox count", file=sys.stderr)
+            return 1
         log("marked: %s %s" % (argv[1], argv[2]))
         print("marked: %s %s" % (argv[1], argv[2]))
         return 0

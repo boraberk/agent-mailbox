@@ -42,8 +42,7 @@ Search first. If the same lesson exists, do not add a new one; edit the existing
 
 ```
 python tools/memory.py search "res.py claim"
-python tools/memory.py add --project machine --owner experiment --added-by experiment --job JOB-12 \
-    --evidence notes/NOTES.md --text "Before a large build ... ; do ... instead."
+python tools/memory.py add --project machine --owner experiment --added-by experiment --job JOB-12-EXPERIMENT-v1 --evidence notes/NOTES.md --text "Before a large build ... ; do ... instead."
 ```
 
 - **`--text`**: The lesson itself, at most 600 characters. Details stay in the evidence file.

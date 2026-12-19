@@ -113,7 +113,8 @@ def skipped_boxes():
 
 def other_boxes():
     try:
-        names = [fn[:-6] for fn in os.listdir(status.INBOX) if fn.endswith(".jsonl")]
+        names = [fn[:-6] for fn in os.listdir(status.INBOX)
+                 if fn.endswith(".jsonl") and status.mapped_name(fn[:-6]) == fn[:-6]]
     except OSError:
         return []
     # an old name (settings "old_names") reads the new box: skip it, or mail is dispatched twice
@@ -136,7 +137,7 @@ def save_json(path, data):
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
-    os.replace(tmp, path)
+    status.replace_file(tmp, path)
 
 
 def session_id(box):
@@ -161,7 +162,7 @@ def scan_dispatch(state):
     cover = cover_boxes()
     me = config.coordinator()
     for box in other_boxes():
-        msgs, _ = status.inbox_read(box)
+        msgs, seen = status.inbox_read(box)
         covered = box in cover
         before = state.setdefault("_cover", [])
         if covered and box not in before:      # newly covered: its old position may be stale, start from its end
@@ -170,38 +171,40 @@ def scan_dispatch(state):
             before.remove(box)
         if box not in state:                   # first sight of a mailbox: start from its end, no replays
             state[box] = len(msgs); continue
-        own = False if covered else mailbox_wait.is_live(box)   # the session's own Stop-hook watcher wakes it
-        for i, m in enumerate(msgs[state[box]:], start=state[box]):
-            if m.get("from") == me or own:     # the coordinator's own notes: it already knows
+        if not covered:
+            seen = max(seen, min(mailbox_wait.wake_count(box), len(msgs)))
+        if not covered and mailbox_wait.is_live(box):
+            # A heartbeat alone does not establish delivery. Revisit unread mail
+            # if the hook exits before it can wake its session.
+            state[box] = max(state[box], seen)
+            continue
+        start = state[box] if covered else max(state[box], seen)
+        for i, m in enumerate(msgs[start:], start=start):
+            if m.get("from") == me:            # the coordinator's own notes: it already knows
                 continue
             if mailbox_wait.is_unnecessary(m, msgs[:i]):   # exact repeats and pure thank-yous wake no one
                 continue
             if covered or m.get("from") in senders or str(m.get("id", "")).startswith("room:"):
                 os.makedirs(DISPATCH, exist_ok=True)
-                with open(QUEUE, "a", encoding="utf-8") as f:
-                    f.write(json.dumps({"at": time.strftime("%Y-%m-%d %H:%M:%S"), "box": box,
-                                        "sid": session_id(box), "from": m.get("from"),
-                                        "text": (m.get("text") or "")[:200]}, ensure_ascii=False) + "\n")
+                status.append_record(QUEUE, {"at": time.strftime("%Y-%m-%d %H:%M:%S"), "box": box,
+                                             "sid": session_id(box), "from": m.get("from"),
+                                             "text": (m.get("text") or "")[:200]})
                 queued += 1
         state[box] = len(msgs)
     return queued
 
 
 def queue_pending():
-    try:
-        with open(QUEUE, encoding="utf-8") as f:
-            rows = [json.loads(l) for l in f if l.strip()]
-    except (OSError, ValueError):
-        rows = []
-    try:
-        with open(QUEUE_DONE, encoding="utf-8") as f:
-            done = int(f.read().strip() or 0)
-    except (OSError, ValueError):
-        done = 0
-    return rows, min(done, len(rows))
+    rows = status.read_records(QUEUE)
+    return rows, min(status.read_count(QUEUE_DONE), len(rows))
 
 
 def print_queue():
+    with status.file_lock(os.path.join(DISPATCH, "reader.lock")):
+        _print_queue()
+
+
+def _print_queue():
     rows, done = queue_pending()
     todo = rows[done:]
     if not todo:
@@ -209,8 +212,8 @@ def print_queue():
     for r in todo:
         print("%s  %-10s %s  from %s: %s" % (r["at"], r["box"], r["sid"], r["from"],
                                             r["text"].replace("\n", " | ")))
-    with open(QUEUE_DONE, "w", encoding="utf-8") as f:
-        f.write(str(len(rows)))
+    sys.stdout.flush()
+    status.save(QUEUE_DONE, len(rows))
     log("queue: %d dispatch printed" % len(todo))
 
 
@@ -329,11 +332,11 @@ def main():
                 log("dispatch: %d waiting, exiting to wake the coordinator" % waiting)
                 print("DISPATCH: %d waiting; run: %s queue" % (waiting, me_cmd), flush=True)
             if mail_wake:
-                state[okey] = len(msgs); save_json(STATE, state)
                 log("mail: %d unread (%d new needing attention), exiting to wake the coordinator"
                     % (unread, len(real)))
                 print("MAIL: %d unread for %s; read with: %s inbox %s" % (unread, a.box, status_cmd, a.box),
                       flush=True)
+                state[okey] = len(msgs); save_json(STATE, state)
             sys.exit(0)
         if beat:                                    # no other wake: exit with the heartbeat warning alone
             sys.exit(0)

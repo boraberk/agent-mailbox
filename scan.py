@@ -1,7 +1,7 @@
 """scan.py: scans this folder for secrets, personal data and machine-specific leftovers before it is shared.
 
 Standard library only; it reads files and changes nothing. Run it from anywhere:
-  python scan.py            (prints every finding: file:line  rule  text)
+  python scan.py            (prints file, line and rule, never the matched text)
   python scan.py --quiet    (only the summary line)
 Exit code: 0 when nothing (except the accepted findings listed in ACCEPTED) was found, else 1.
 
@@ -43,7 +43,7 @@ def _private_words():
     try:
         with open(os.path.join(HERE, "scan_private.txt"), encoding="utf-8") as f:
             words += [w.strip() for w in f if w.strip() and not w.lstrip().startswith("#")]
-    except OSError:
+    except FileNotFoundError:
         pass
     return [w for w in words if w]
 
@@ -60,9 +60,16 @@ ACCEPTED = [
 ]
 
 
-def accepted(rel, rule):
+def accepted(rel, rule, line, match):
     rel = rel.replace("\\", "/")
-    return any(rel == f and rule == r for f, r, _ in ACCEPTED)
+    if not any(rel == f and rule == r for f, r, _ in ACCEPTED):
+        return False
+    if rule == "owner name":
+        return match.group(0) == "boraberk" and (
+            line[:match.start()].endswith("Copyright (c) 2026 ") or
+            (line.startswith("| boraberk |") and match.start() == 2))
+    return (rule == "password assignment" and
+            line.strip() == 'rc, r = run("edit", "2", "--by", "test", "--reason", "password: hunter2abc", "--evidence", "x")')
 
 
 def real_finding(rule, text):
@@ -75,8 +82,8 @@ def real_finding(rule, text):
     return True
 
 
-def files():
-    for dp, dns, fns in os.walk(HERE):
+def files(onerror):
+    for dp, dns, fns in os.walk(HERE, onerror=onerror):
         dns[:] = [d for d in dns if d not in SKIP_DIRS]
         for fn in sorted(fns):
             p = os.path.join(dp, fn)
@@ -88,11 +95,22 @@ def files():
 def main(argv):
     quiet = "--quiet" in argv
     found = acc = scanned = 0
-    for p in files():
+    def unreadable(error):
+        nonlocal found
+        found += 1
+        if not quiet:
+            print("%s  unreadable" % os.path.relpath(error.filename or HERE, HERE))
+    for p in files(unreadable):
+        if os.path.islink(p):
+            found += 1
+            if not quiet:
+                print("%s  symbolic link skipped" % os.path.relpath(p, HERE))
+            continue
         try:
             with open(p, "rb") as f:
                 raw = f.read()
-        except OSError:
+        except OSError as error:
+            unreadable(error)
             continue
         if b"\0" in raw[:4096]:
             continue                               # binary
@@ -104,12 +122,12 @@ def main(argv):
                 for m in rx.finditer(line):
                     if not real_finding(rule, m.group(0)):
                         continue
-                    if accepted(rel, rule):
+                    if accepted(rel, rule, line, m):
                         acc += 1
                         continue
                     found += 1
                     if not quiet:
-                        print("%s:%d  %-20s %s" % (rel, no, rule, line.strip()[:140]))
+                        print("%s:%d  %s" % (rel, no, rule))
     print("scan: %d files, %d finding(s), %d accepted (see ACCEPTED in scan.py)" % (scanned, found, acc))
     return 1 if found else 0
 

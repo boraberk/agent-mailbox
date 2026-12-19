@@ -2,6 +2,19 @@
 /settings.json
 /mailboxes.json
 
+# Local credentials and per-user assistant configuration
+auth.json
+secrets/
+*.pem
+*.p12
+*.pfx
+*.key
+.env.*
+!.env.example
+/.claude/settings.local.json
+/.codex/config.toml
+/.agents/mcp_config.json
+
 # Runtime data. All of it lives under tools/ (or under AGENTS_ROOT/tools/):
 #   status/  board, inbox/ (mailboxes, read marks, write lock), wait/, dispatch/, login/, mailwatch/,
 #            code_counter.json, logs

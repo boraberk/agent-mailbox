@@ -75,7 +75,8 @@ def watched_boxes():
     names = {e["name"] for e in status.entries()} | set(read_json(TITLES, {})) | {config.coordinator()}
     if os.path.exists(config.MAILBOXES_FILE):      # mailboxes.json: every box the project knows
         names |= set(config.mailboxes())
-    return sorted(n for n in names if n not in skip and not n.endswith("-test"))
+    boxes = {status.mapped_name(n) for n in names if n not in skip}
+    return sorted(n for n in boxes if n and n not in skip and not n.endswith("-test"))
 
 
 def coord_watch_count():

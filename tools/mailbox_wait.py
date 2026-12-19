@@ -21,9 +21,8 @@ Exit codes:
   0  another watcher already runs for the same box, the box is skipped, or --hours ran out
   1  the note could not be written; the messages wait for the next watcher
 
-One watcher per box: `tools/status/wait/<box>.json` is a heartbeat file updated every round. While a watcher with a
-heartbeat younger than 3 rounds exists, a second one exits at once. So even though the hook fires again after every
-turn, one watcher per box remains.
+One watcher per box: the watcher holds an OS file lock for its lifetime and updates a heartbeat each round.
+A second watcher exits at once. Process exit releases the lock even when the heartbeat is still fresh.
 When it wakes: when the number of lines in the box exceeds max(read count, line count at the last wake). So an old
 unread message does not wake the session again and again, yet an unread message it never woke for is not missed.
 Filtering: if every new message is unnecessary, it does not wake and only logs "filtered". Unnecessary means: from a
@@ -39,7 +38,7 @@ import os
 import re
 import sys
 import time
-from time import time as _real_clock
+from contextlib import contextmanager
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -91,6 +90,12 @@ def is_live(box):
     return now - st.get("beat", 0) < FRESH or now - st.get("woke_time", 0) < 120
 
 
+def wake_count(box):
+    state = load_state(os.path.join(WAIT_DIR, box + ".json"))
+    n = state.get("woke_at", 0)
+    return n if type(n) is int and n >= 0 else 0
+
+
 # Pure acknowledgements (full-text match after normalising case and punctuation). English and Turkish forms,
 # because users and agents write both; extend the set for other languages.
 ACK_ONLY = {"thanks", "thank you", "thanks a lot", "many thanks", "got it", "received", "noted", "ok", "okay",
@@ -112,7 +117,7 @@ def _norm(t):
 
 def _known(frm):
     """a known agent: one that has a mailbox here"""
-    return bool(frm) and frm != "user" and os.path.exists(os.path.join(status.INBOX, frm + ".jsonl"))
+    return status.valid_name(frm) and frm != "user" and os.path.exists(os.path.join(status.INBOX, frm + ".jsonl"))
 
 
 def is_unnecessary(m, earlier):
@@ -135,38 +140,18 @@ class Busy(Exception):
     """another watcher holds this box's lock"""
 
 
-class box_lock:
-    """per-box lock file: read-decide-write on <box>.json happens under it (two watchers starting at once could
-    otherwise both decide to wake). A lock older than 30 s is stale (a killed watcher) and is taken over."""
-    def __init__(self, box):
-        self.path = os.path.join(WAIT_DIR, box + ".lock")
-
-    def __enter__(self):
-        """does not wait: if another watcher holds the lock, raise Busy (that watcher keeps the box)"""
-        for _ in range(2):
-            try:
-                fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-                os.write(fd, str(os.getpid()).encode()); os.close(fd)
-                return self
-            except FileExistsError:
-                try:
-                    if _real_clock() - os.path.getmtime(self.path) > 30:   # real clock: file times are real
-                        os.remove(self.path); continue
-                except OSError:
-                    continue
-                raise Busy(self.path)
-        raise Busy(self.path)
-
-    def __exit__(self, *exc):
-        try:
-            os.remove(self.path)
-        except OSError:
-            pass
-
-
-def _other_owner(st, every):
-    """another watcher holds the box: its pid is set, not ours, and its heartbeat is fresh"""
-    return st.get("pid") not in (None, os.getpid()) and time.time() - st.get("beat", 0) < 3 * every
+@contextmanager
+def box_lock(box):
+    path = os.path.join(WAIT_DIR, box + ".lock")
+    acquired = False
+    try:
+        with status.file_lock(path, timeout=0):
+            acquired = True
+            yield
+    except TimeoutError:
+        if acquired:
+            raise
+        raise Busy(path) from None
 
 
 def log(box, text):
@@ -187,7 +172,7 @@ def save_state(path, st):
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(st, f)
-    os.replace(tmp, path)
+    status.replace_file(tmp, path)
 
 
 def main():
@@ -208,33 +193,36 @@ def main():
             return 0
     if a.box in skip:
         return 0
-    spath = os.path.join(WAIT_DIR, a.box + ".json")
-
+    a.box = status.canonical_name(a.box)
+    if a.box in skip:
+        return 0
     try:
-        with box_lock(a.box):                        # claim the box atomically
-            st = load_state(spath)
-            if _other_owner(st, a.every):
-                return 0                             # another watcher for this box is alive
-            st.update(pid=os.getpid(), beat=time.time(), started=time.strftime("%Y-%m-%d %H:%M:%S"))
-            save_state(spath, st)
+        with box_lock(a.box):
+            return _watch(a)
     except Busy:
-        return 0                                     # another watcher is starting right now
+        return 0
+
+
+def _watch(a):
+    spath = os.path.join(WAIT_DIR, a.box + ".json")
+    st = load_state(spath)
+    st.update(pid=os.getpid(), beat=time.time(), started=time.strftime("%Y-%m-%d %H:%M:%S"))
+    save_state(spath, st)
     log(a.box, "started")
 
     end = time.time() + a.hours * 3600
+    read_error = False
     while time.time() < end:
-        msgs, seen = status.inbox_read(a.box)
-        n = len(msgs)
-        kl = box_lock(a.box)
         try:
-            kl.__enter__()
-        except Busy:
-            log(a.box, "lock held by another watcher, exiting")
-            return 0
-        st = load_state(spath)                       # fresh: another watcher may have moved woke_at
-        if _other_owner(st, a.every):
-            kl.__exit__(); log(a.box, "another watcher took over, exiting")
-            return 0
+            msgs, seen = status.inbox_read(a.box)
+        except PermissionError:
+            if not read_error:
+                log(a.box, "read access temporarily denied; retaining the previous count")
+            read_error = True
+            time.sleep(max(.1, a.every))
+            continue
+        read_error = False
+        n = len(msgs)
         base = max(seen, st.get("woke_at", 0))
         if n > base:
             new = msgs[base:]
@@ -242,7 +230,6 @@ def main():
             if not keep:                              # only repeats / pure thank-yous: note it, do not wake
                 st["woke_at"] = n
                 save_state(spath, st)
-                kl.__exit__()
                 log(a.box, f"filtered (no wake): {len(new)} unnecessary message(s)")
                 continue
             new = keep
@@ -255,18 +242,15 @@ def main():
             except (OSError, ValueError):
                 st.update(pid=None, beat=0)
                 save_state(spath, st)
-                kl.__exit__()
                 log(a.box, "notice could not be written; messages wait, the next watcher retries")
                 return 1
             st.update(woke_at=n, woke_time=time.time(), pid=None, beat=0)
             save_state(spath, st)
-            kl.__exit__()
             log(a.box, f"waking: {len(new)} new message(s)")
             return 2
         st["beat"] = time.time()
         st["pid"] = os.getpid()
         save_state(spath, st)
-        kl.__exit__()
         time.sleep(a.every)
     st.update(pid=None, beat=0)
     save_state(spath, st)

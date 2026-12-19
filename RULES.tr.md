@@ -140,3 +140,24 @@ koymayın; kartın amacı kuralın ne zaman gereksizleştiğini anlamaktır.
 ---
 
 English version: [RULES.md](RULES.md).
+
+## 5. Kaynaklar
+
+Bazı kurallar aşağıdaki makalelerden esinlendi. Makalelerdeki sayılar onların kendi deneylerinden gelir; kurallarımız
+ardından kendi küçük denemelerimizde sınandı (örneğin sabit bir puan farkı, karıştırılmış karşılaştırmaların
+%86–91'inde olmayan bir fark buldu). Bir makalenin burada anılması, sonuçlarının bu araç takımı için de geçerli olduğu
+anlamına gelmez.
+
+| Kural | Makale |
+|---|---|
+| K12 iki boş denemeden sonra ikinci görüş | [Meta-Harness: End-to-End Optimization of Model Harnesses](https://arxiv.org/abs/2603.28052); [Mini-Frontier-Lab](https://arxiv.org/abs/2612.17333) |
+| K22 gerekçe kartları | [Why Does CLAUDE.md Keep Growing? Catastrophic Remembering in Agentic Coding](https://arxiv.org/abs/2608.11095) |
+| K16 yeniden üretim, K17 günlük yolu | [Colosseum: Auditing Collusion in Cooperative Multi-Agent Systems](https://arxiv.org/abs/2602.15198) |
+| K16, K19 bağımsız doğrulama | [Mind Viruses: Self-Propagating Ideas in Multi-Agent LLM Systems](https://arxiv.org/abs/2608.10218) |
+| K18 karşılaştırmada istatistik | [The Dead Salmons of AI Interpretability](https://arxiv.org/abs/2512.18792) |
+| K2 ortak dersler | [SkillOS: Learning Skill Curation for Self-Evolving Agents](https://arxiv.org/abs/2605.06614) |
+| K0 posta yetki vermez | [Agents of Chaos](https://arxiv.org/abs/2602.20021) |
+
+Ek okuma: kural dosyalarını tavana takılmadan sınamak için [CL-bench: A Benchmark for Context Learning](https://arxiv.org/abs/2602.03587);
+uzun günlükleri baştan sona okumak yerine kodla sorgulamak için [Recursive Language Models](https://arxiv.org/abs/2512.24601);
+yeniden yazımdan önce testleri dondurmak için [ProgramBench: Can Language Models Rebuild Programs From Scratch?](https://arxiv.org/abs/2605.03546).

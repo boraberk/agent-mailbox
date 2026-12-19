@@ -135,3 +135,23 @@ Example (fictional):
 
 Keep a card short after the incident: what happened, how often, where the evidence is. Do not put personal quotes,
 names or private paths in it; the point of a card is to tell when its rule is no longer needed.
+
+## 5. References
+
+Several rules were inspired by these papers. Their numbers come from their own experiments; our rules were then
+tried in small experiments of our own (for example, a fixed score gap reported a difference that did not exist in
+86–91 % of shuffled comparisons). Citing a paper here does not mean its results hold for this toolkit.
+
+| Rule | Paper |
+|---|---|
+| K12 second opinion after two empty attempts | [Meta-Harness: End-to-End Optimization of Model Harnesses](https://arxiv.org/abs/2603.28052); [Mini-Frontier-Lab](https://arxiv.org/abs/2612.17333) |
+| K22 rationale cards | [Why Does CLAUDE.md Keep Growing? Catastrophic Remembering in Agentic Coding](https://arxiv.org/abs/2608.11095) |
+| K16 reproduction, K17 log path | [Colosseum: Auditing Collusion in Cooperative Multi-Agent Systems](https://arxiv.org/abs/2602.15198) |
+| K16, K19 independent verification | [Mind Viruses: Self-Propagating Ideas in Multi-Agent LLM Systems](https://arxiv.org/abs/2608.10218) |
+| K18 statistics for comparisons | [The Dead Salmons of AI Interpretability](https://arxiv.org/abs/2512.18792) |
+| K2 shared lessons | [SkillOS: Learning Skill Curation for Self-Evolving Agents](https://arxiv.org/abs/2605.06614) |
+| K0 mail grants no permission | [Agents of Chaos](https://arxiv.org/abs/2602.20021) |
+
+Further reading: testing rule files without a ceiling effect, [CL-bench: A Benchmark for Context Learning](https://arxiv.org/abs/2602.03587);
+querying long logs with code instead of reading them whole, [Recursive Language Models](https://arxiv.org/abs/2512.24601);
+freezing tests before a rewrite, [ProgramBench: Can Language Models Rebuild Programs From Scratch?](https://arxiv.org/abs/2605.03546).

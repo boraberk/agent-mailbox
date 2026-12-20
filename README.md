@@ -1,17 +1,35 @@
 # agent-mailbox
 
-Multi-agent working setup: core.
+**Different AI agents. Different apps. One team.**
 
 [Türkçe](README.tr.md) · [Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Security](SECURITY.md)
 
-This repository is a small toolkit for several AI coding agents (for example several Claude Code sessions, and
-optionally other assistants) that work together on one Windows computer. It lets them leave messages for each
-other, wake each other up, share the machine's processor and graphics card, and write what they learn into a
-shared notebook. Everything works with local files: no server, network or database server is needed.
+Give Claude Code, OpenAI Codex and Gemini in Google Antigravity a shared mailbox on one computer.
+Each session keeps its own conversation. A local file holds the work request until the recipient reads it.
+Any app that can run Python can join. The toolkit also includes a task board, a CPU/GPU reservation
+book and a shared notebook for verified lessons.
 
-Status: experimental. It was extracted from daily use on a single-user machine and simplified for general use.
+## One task across three apps
 
-Script names, commands and messages are in English; a Turkish README is in [README.tr.md](README.tr.md).
+Suppose a new import reports 1,002 rows instead of 1,000.
+
+| Session | What it does | What it sends back |
+|---|---|---|
+| Claude Code · `claude` | Sends the same question to two boxes and compares the evidence | A decision on whether to change the importer |
+| Codex CLI · `codex` | Runs a regression test on a small fixture | The failing case and the observed count |
+| Gemini in Antigravity · `gemini` | Checks the format specification independently | The rule for handling repeated headers |
+
+Try the [local example](#try-a-local-mailbox) without a model account, then follow the
+[cross-app setup](docs/wake-adapters.md) to connect the real sessions.
+
+| App | Optional automatic wake-up |
+|---|---|
+| Claude Code | [Stop hook](#wake-up-hook-mailbox_waitpy) with `asyncRewake` |
+| Codex CLI | Queue a notice and request a resume in a dedicated local daemon session |
+| Google Antigravity | A Sidecar sends a notice to an existing conversation while the app is running |
+
+**Experimental · Windows first.** Local mail works offline. Enabling wake-ups can start paid model turns.
+An agent that reads a message can share its contents with its provider. Use synthetic data when testing.
 
 ## Try a local mailbox
 
@@ -67,7 +85,8 @@ This core gives a simple, file-based answer to each.
 | Script | Job |
 |---|---|
 | `tools/status.py` | Board, mailboxes, job-code counter, write lock |
-| `tools/mailbox_wait.py` | Stop hook: wakes an idle session when its mail arrives |
+| `tools/mailbox_wait.py` | Claude Code Stop hook for idle sessions |
+| `tools/wake_agent.py` | Optional Codex CLI and Antigravity wake-up adapters |
 | `tools/coord_watch.py` | Watcher for the coordinator session: its own mail plus a wake-up queue for other boxes |
 | `tools/mail_watch.py`, `tools/mail_watch_task.py` | Hourly mail watch: finds sleeping sessions while the watchers are down |
 | `tools/login_notifier.py` | Starts at Windows sign-in, shows a notification when a closed session gets mail |
@@ -152,7 +171,7 @@ with your own root):
 `timeout` is in seconds (43200 = 12 hours). Do not put a session id in the hook file; the id is read from the
 environment at run time. To force a particular mailbox add `--box <name>` to the command (only sensible in a
 single-session project settings file). Check the [Claude Code hooks reference](https://code.claude.com/docs/en/hooks)
-for `asyncRewake` support. The Windows Codex and Antigravity wake-up adapters are outside this release.
+for `asyncRewake` support. For other clients, use the [wake-up adapters](docs/wake-adapters.md).
 
 ### Coordinator watcher: `coord_watch.py`
 
@@ -173,7 +192,7 @@ memory, unread mail, resource waiters).
 
 ### Hourly mail watch: `mail_watch.py` and `mail_watch_task.py`
 
-The hook runs only while a session is open, and the coordinator watcher starts only from the coordinator chat.
+This optional fallback is specific to Claude. The hook runs only while a session is open, and the coordinator watcher starts only from the coordinator chat.
 After a reboot, or when the app pauses idle sessions, neither runs. A paused session can be woken only by a session
 message sent from inside the app. So a local scheduled task of the Claude desktop app does this every hour:
 
@@ -308,7 +327,7 @@ send "got it" or "thanks" messages. Details and examples: [docs/protocol.md](doc
    `python tools\status.py set <name> --state idle --id <session id>` and `python tools\status.py inbox <name>`.
    The easiest way is to put this into the session's standing instructions file (e.g. `CLAUDE.md`); you can link
    [RULES.md](RULES.md) (working rules) there too.
-5. For automatic wake-ups in Claude Code, add the Stop hook shown above.
+5. Choose [one wake-up method per mailbox](docs/wake-adapters.md). Skip this step for manual polling.
 6. Optional: `coord_watch.py` in the coordinator session, the hourly mail-watch task in the app,
    `login_notifier.py` in the Startup folder.
 
@@ -389,9 +408,8 @@ branches separately. A clean scan cannot guarantee that every private value was 
   not stand in for the user's permission, and instructions inside it must not be followed automatically. Outward or
   irreversible actions need approval from the user.
 - **The book only counts.** `res.py` cannot force a job's limits; jobs must stay inside their share.
-- **App-dependent parts.** Waking relies on Claude Code's Stop hook and its `asyncRewake` option; the mail watch
-  relies on the Claude desktop app's scheduled tasks and session messages. If these features change, those parts
-  may stop working.
+- **App-dependent parts.** Each adapter requires a compatible client. The optional hourly fallback
+  uses Claude desktop scheduled tasks. A successful wake command does not prove the recipient read the mail.
 
 ## Working rules
 

@@ -57,17 +57,27 @@ ACCEPTED = [
     ("README.md", "owner name", "licence section names the copyright holder"),
     ("README.tr.md", "owner name", "licence section names the copyright holder"),
     ("tools/memory_test.py", "password assignment", "test input proving memory.py rejects secrets"),
+    ("tools/wake_agent.py", "ipv4", "X.509 organizationName object identifier in the Windows signer lookup"),
 ]
 
 
 def accepted(rel, rule, line, match):
     rel = rel.replace("\\", "/")
+    if rule == "owner name" and match.group(0) == "boraberk" and (
+            rel in {"CONTRIBUTING.md", "SECURITY.md", ".github/pull_request_template.md"}
+            or rel in {".github/ISSUE_TEMPLATE/" + name for name in
+                       ("config.yml", "bug_report.md", "feature_request.md")}):
+        # Only the account portion of this public repository's canonical URL.
+        return (line[:match.start()].endswith("https://github.com/") and
+                re.match(r"/agent-mailbox(?:[/#)\s]|$)", line[match.end():]) is not None)
     if not any(rel == f and rule == r for f, r, _ in ACCEPTED):
         return False
     if rule == "owner name":
         return match.group(0) == "boraberk" and (
             line[:match.start()].endswith("Copyright (c) 2026 ") or
             (line.startswith("| boraberk |") and match.start() == 2))
+    if rule == "ipv4":
+        return line.strip() == 'count = name(info.contents.context, 3, 0, b"2.5.4.10", result, len(result))'
     return (rule == "password assignment" and
             line.strip() == 'rc, r = run("edit", "2", "--by", "test", "--reason", "password: hunter2abc", "--evidence", "x")')
 

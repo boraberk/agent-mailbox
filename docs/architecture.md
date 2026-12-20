@@ -6,7 +6,21 @@ There is no server in this core. Every piece reads and writes files under the sa
 settings through `tools/config.py` (root: `AGENTS_ROOT`, else the parent of the `tools` folder; `settings.json`,
 `mailboxes.json`). Names in the examples are fictional.
 
-## Overview
+## Cross-app delivery
+
+Each client uses the same local mailbox files. The sender only needs a box name.
+The receiver chooses which program owns its wake-up route.
+
+```text
+Claude Code  -> status.py msg -> codex.jsonl -> wake_agent.py -> Codex CLI queue
+                              -> gemini.jsonl -> wake_agent.py -> Antigravity Sidecar
+Both replies -> status.py msg -> claude.jsonl -> mailbox_wait.py -> Claude Code
+```
+
+Arrows show the route of a notification. Only the local mailbox contains the full message
+until an agent chooses to read it. See [setup and delivery limits](wake-adapters.md).
+
+## Claude Code example
 
 ```
    session: analysis           session: writer            session: coordinator

@@ -1,0 +1,15 @@
+{
+  "display_name": "Agent Mailbox",
+  "description": "Notify one existing conversation about new local mail.",
+  "command": "REPLACE_WITH_ABSOLUTE_PYTHON_PATH",
+  "args": [
+    "-B",
+    "REPLACE_WITH_ABSOLUTE_PATH_TO_TOOLS/wake_agent.py",
+    "--provider", "gemini",
+    "--box", "gemini",
+    "--thread", "REPLACE_WITH_CONVERSATION_UUID",
+    "--executable", "REPLACE_WITH_ABSOLUTE_AGENTAPI_PATH",
+    "--watch"
+  ],
+  "restart_policy": "on-failure"
+}

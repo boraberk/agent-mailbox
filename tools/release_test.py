@@ -50,6 +50,28 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertNotIn("sample.txt", result.stdout)
 
+    def test_oid_exception_is_one_statement_in_one_file(self):
+        line = 'count = name(info.contents.context, 3, 0, b"' + '2.5.' + '4.10", result, len(result))'
+        (self.root / "tools/wake_agent.py").write_text(line)
+        self.assertEqual(self.invoke("scan.py").returncode, 0)
+        (self.root / "other.py").write_text(line)
+        self.assertEqual(self.invoke("scan.py").returncode, 1)
+        (self.root / "other.py").write_text("")
+        (self.root / "tools/wake_agent.py").write_text(line + " # another match")
+        self.assertEqual(self.invoke("scan.py").returncode, 1)
+
+    def test_public_link_exception_is_local_to_match(self):
+        owner = "bora" + "berk"
+        url = "https://github.com/" + owner + "/agent-mailbox/security"
+        page = self.root / "SECURITY.md"
+        (self.root / "scan_private.txt").write_text(owner)
+        page.write_text(url)
+        self.assertEqual(self.invoke("scan.py").returncode, 0)
+        page.write_text(url + " " + owner)
+        self.assertEqual(self.invoke("scan.py").returncode, 1)
+        page.write_text(url.replace("/agent-mailbox/", "/different/"))
+        self.assertEqual(self.invoke("scan.py").returncode, 1)
+
 
 if __name__ == "__main__":
     unittest.main()

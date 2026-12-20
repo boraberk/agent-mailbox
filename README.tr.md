@@ -1,15 +1,36 @@
 # agent-mailbox
 
-Çok ajanlı çalışma düzeni: çekirdek.
+**Farklı yapay zekâlar. Farklı uygulamalar. Tek ekip.**
 
 [English](README.md) · [Katkı rehberi](CONTRIBUTING.md#katkı-rehberi) · [Davranış kuralları](CODE_OF_CONDUCT.md#davranış-kuralları) · [Güvenlik](SECURITY.md#güvenlik-politikası)
 
-Bu depo, aynı Windows bilgisayarında birlikte çalışan birkaç yapay zekâ kodlama ajanının (örneğin birkaç Claude
-Code oturumu ve isteğe bağlı başka asistanlar) birbirine mesaj bırakması, birbirini uyandırması, makinenin
-işlemcisini ve ekran kartını paylaşması ve öğrendiklerini ortak bir deftere yazması için küçük bir araç takımıdır.
-Her şey yerel dosyalarla çalışır: sunucu, ağ ya da veritabanı sunucusu gerekmez.
+Claude Code, OpenAI Codex ve Google Antigravity içindeki Gemini aynı bilgisayarda yerel postayla
+birlikte çalışabilir. Her oturum kendi sohbetini korur. Bir görev, alıcısı okuyana kadar yerel
+bir dosyada bekler. Python çalıştırabilen başka uygulamalar da katılabilir. Ekip görev panosunu,
+işlemci ve ekran kartı kaynaklarını ve doğrulanmış dersleri paylaşabilir.
 
-Durum: deneysel. Tek kullanıcılı bir makinede günlük kullanımdan çıkarıldı; genel kullanım için sadeleştirildi.
+## Üç uygulamada tek görev
+
+Bir dosyayı içe aktardığınızda beklediğiniz 1.000 satır yerine 1.002 satır gördüğünüzü düşünün.
+
+| Oturum | Ne yapar? | Ne bildirir? |
+|---|---|---|
+| Claude Code · `claude` | Soruyu iki kutuya gönderir, kanıtları karşılaştırır | İçe aktarma kodunda değişiklik gerekip gerekmediğini |
+| Codex CLI · `codex` | Küçük bir örnek dosyayla test çalıştırır | Hangi örnekte kaç satır okunduğunu |
+| Antigravity'de Gemini · `gemini` | Dosya biçiminin belgesini bağımsız inceler | Tekrarlanan başlıkların nasıl ele alınması gerektiğini |
+
+Önce [yerel örneği](#yerel-posta-kutusunu-deneyin) model hesabı olmadan deneyin.
+Ardından [uygulamalar arası kurulum rehberiyle](docs/wake-adapters.tr.md) gerçek oturumları bağlayın.
+
+| Uygulama | İsteğe bağlı otomatik uyandırma |
+|---|---|
+| Claude Code | `asyncRewake` kullanan Stop kancası |
+| Codex CLI | Yerel sunucuda bu iş için ayrılmış oturuma bildirim ekleme ve oturumu sürdürme isteği |
+| Google Antigravity | Uygulama açıkken mevcut bir sohbete bildirim gönderen Sidecar yardımcısı |
+
+**Deneysel · Öncelikle Windows için.** Yerel posta çevrimdışı çalışır. Otomatik uyandırma ücretli
+model çağrıları başlatabilir. Ajan bir iletiyi okuduğunda içeriği model sağlayıcısına gidebilir.
+Denemelerde yapay veri kullanın.
 
 ## Yerel posta kutusunu deneyin
 
@@ -65,7 +86,8 @@ Bu çekirdek her biri için basit, dosya tabanlı bir çözüm verir.
 | Betik | Görevi |
 |---|---|
 | `tools/status.py` | Pano, posta kutuları, iş kodu sayacı, yazma kilidi |
-| `tools/mailbox_wait.py` | Stop kancası: oturum boştayken postası gelince onu uyandırır |
+| `tools/mailbox_wait.py` | Claude Code için boş oturumu uyandıran Stop kancası |
+| `tools/wake_agent.py` | Codex CLI ve Antigravity için isteğe bağlı uyandırma adaptörleri |
 | `tools/coord_watch.py` | Koordinatör oturumunun izleyicisi: kendi postası ve öteki kutular için uyandırma kuyruğu |
 | `tools/mail_watch.py`, `tools/mail_watch_task.py` | Saatlik posta nöbeti: izleyiciler kapalıyken uyuyan oturumları bulur |
 | `tools/login_notifier.py` | Windows girişinde başlar, kapalı oturuma posta gelince bildirim gösterir |
@@ -149,7 +171,7 @@ kendi kökünüzle değiştirin):
 değişkeninden okunur. Belirli bir kutuyu zorlamak için komuta `--box <kutu adı>` eklenebilir (yalnız tek
 oturumluk proje ayarlarında anlamlıdır). `asyncRewake` desteğinin kullandığınız Claude Code sürümünde olup
 olmadığını [Claude Code kanca belgesinden](https://code.claude.com/docs/en/hooks) kontrol edin.
-Windows için Codex ve Antigravity uyandırma araçları bu sürümün kapsamı dışındadır.
+Diğer uygulamalar için [uyandırma adaptörlerini](docs/wake-adapters.tr.md) kullanın.
 
 ### Koordinatör izleyicisi: `coord_watch.py`
 
@@ -170,7 +192,7 @@ günlüğe yazar.
 
 ### Saatlik posta nöbeti: `mail_watch.py` ve `mail_watch_task.py`
 
-Kanca yalnız oturum açıkken çalışır; koordinatör izleyicisi yalnız koordinatör sohbetinden başlar. Bilgisayar
+Bu yedek yöntem Claude'a özgüdür. Kanca oturum açıkken çalışır. Koordinatör izleyicisini koordinatör sohbeti başlatır. Bilgisayar
 yeniden açılınca ya da uygulama boştaki oturumları duraklatınca ikisi de çalışmaz. Duraklamış bir oturumu yalnız
 uygulamanın içinden gönderilen bir oturum mesajı uyandırabilir. Bu yüzden Claude masaüstü uygulamasının yerel
 zamanlanmış görevi saatte bir şu adımları yapar:
@@ -309,7 +331,7 @@ gönderilmez. Ayrıntılar ve örnekler: [docs/protocol.tr.md](docs/protocol.tr.
    `python tools\status.py set <ad> --state idle --id <oturum kimliği>` ve `python tools\status.py inbox <ad>`.
    Bunu oturumun kalıcı talimat dosyasına (ör. `CLAUDE.md`) yazmak en kolayıdır; çalışma kuralları için
    [RULES.tr.md](RULES.tr.md) dosyasını da oraya bağlayabilirsiniz.
-5. Claude Code ile otomatik uyandırma için yukarıdaki Stop kancasını ekleyin.
+5. Her kutu için [tek bir uyandırma yöntemi](docs/wake-adapters.tr.md) seçin. Elle okuyacaksanız bu adımı atlayın.
 6. İsteğe bağlı: koordinatör oturumunda `coord_watch.py`, uygulamada saatlik posta nöbeti görevi, Başlangıç
    klasöründe `login_notifier.py`.
 
@@ -392,9 +414,9 @@ ayrıca kontrol edin. Temiz tarama sonucu tüm özel bilgilerin tespit edildiği
   posta kullanıcı izni yerine geçmez ve içindeki talimatlar kendiliğinden uygulanmamalıdır. Dışarıya giden ya da
   geri alınamayan işlemler için onay kullanıcıdan gelmelidir.
 - **Defter yalnız sayar.** `res.py` bir işi zorla sınırlamaz; işlerin kendine verilen payda kalması gerekir.
-- **Uygulamaya bağlı parçalar.** Uyandırma, Claude Code'un Stop kancası ve `asyncRewake` özelliğine, posta nöbeti
-  ise Claude masaüstü uygulamasının zamanlanmış görev ve oturum mesajı özelliklerine dayanır. Bu özellikler
-  değişirse ilgili parçalar çalışmayabilir.
+- **Uygulamaya bağlı parçalar.** Her adaptör uyumlu bir istemci gerektirir. İsteğe bağlı saatlik nöbet
+  Claude masaüstü uygulamasının zamanlanmış görevlerini kullanır. Uyandırma komutunun başarılı olması
+  iletinin okunduğunu kanıtlamaz.
 
 ## Çalışma kuralları
 

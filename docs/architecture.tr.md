@@ -6,7 +6,21 @@ Bu çekirdekte sunucu yoktur. Bütün parçalar aynı kök klasördeki dosyalar�
 `tools/config.py` üzerinden alır (kök: `AGENTS_ROOT` ya da `tools` klasörünün bir üstü; `settings.json`,
 `mailboxes.json`). Örneklerdeki adlar kurgusaldır.
 
-## Genel görünüm
+## Uygulamalar arası teslim
+
+Her istemci aynı yerel posta dosyalarını kullanır. Gönderenin kutu adını bilmesi yeterlidir.
+Alıcı, bildirimleri hangi uygulamanın yöneteceğini seçer.
+
+```text
+Claude Code -> status.py msg -> codex.jsonl -> wake_agent.py -> Codex CLI kuyruğu
+                             -> gemini.jsonl -> wake_agent.py -> Antigravity Sidecar
+İki yanıt   -> status.py msg -> claude.jsonl -> mailbox_wait.py -> Claude Code
+```
+
+Oklar bildirimin izlediği yolu gösterir. Ajan kutuyu okuyana kadar iletinin tamamı yerel
+posta dosyasında kalır. [Kurulum ve teslim sınırlarını inceleyin](wake-adapters.tr.md).
+
+## Claude Code örneği
 
 ```
    oturum: analiz            oturum: belge             oturum: coordinator

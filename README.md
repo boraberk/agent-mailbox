@@ -173,6 +173,44 @@ environment at run time. To force a particular mailbox add `--box <name>` to the
 single-session project settings file). Check the [Claude Code hooks reference](https://code.claude.com/docs/en/hooks)
 for `asyncRewake` support. For other clients, use the [wake-up adapters](docs/wake-adapters.md).
 
+#### If the session does not wake up
+
+Work through these checks in order. The logs are in `<ROOT>\tools\status\wait\`.
+
+1. **Is the id on the board?** `python tools\status.py show` does not print ids; use
+   `python tools\status.py show --json` and look at your entry's `id`. It must be the id of the session that should
+   wake. Write it with `python tools\status.py set <box> --id <session id>`. A wrong id is silent: the hook finds no
+   box and exits 0.
+2. **Did the hook find the box?** Look in `<box>.log` first: a `started` line at the end of a turn means the hook ran
+   and matched. If there is none, open `hook.log`: a line `<id> -> no box, no watcher` means the id on the board does
+   not match. A successful match writes nothing to `hook.log`, so an empty `hook.log` alone proves nothing. If
+   neither file has a new line, Claude Code did not run the hook: check that the entry is in Claude Code's own
+   `settings.json` under `Stop`, and that the session has finished at least one turn since the change.
+3. **What did the watcher do?** In `<box>.log`, `started` only says a watcher began; it may have stopped since
+   without a later line (for example when the app closed). `waking` means the watcher wrote its note and exited
+   with code 2; whether the session then woke depends on Claude Code and `asyncRewake`. `time ran out` means it
+   stopped after `--hours`. A second watcher for the same box exits at once; that is normal.
+4. **Was the message filtered?** `filtered (no wake)` in `<box>.log` means the new lines were only thank-yous or
+   exact repeats. They stay in the mailbox and are read at the next real wake-up.
+5. **Did the time run out?** The watcher stops after `--hours` (12 by default) and after the hook's `timeout`. It
+   starts again at the end of the next turn.
+6. **Try it by hand.** Open a **new PowerShell window** in the repository root, so the test folder does not leak into
+   your real sessions, and run:
+
+   ```powershell
+   $env:AGENTS_ROOT = Join-Path $env:TEMP ("agent-mailbox-hook-" + [guid]::NewGuid())
+   python -B tools\status.py set research --state idle --id demo-123
+   python -B tools\status.py msg research --from coordinator "JOB-1-RESEARCH-v1 | REQUEST | coordinator | Sample request"
+   python -B tools\mailbox_wait.py --id demo-123 --every 1 --hours 0.01
+   $LASTEXITCODE
+   ```
+
+   It should print a note about one new message, and `$LASTEXITCODE` should be 2. With `--id wrong-id` the exit code
+   is 0 and `hook.log` gets a `no box` line. Close the window when you are done.
+
+After the app restarts, a session has no watcher until its first turn ends. The [coordinator watcher](#coordinator-watcher-coord_watchpy)
+and the hourly mail watch cover that gap.
+
 ### Coordinator watcher: `coord_watch.py`
 
 The coordinator is the session that hands out work and collects decisions (its mailbox name is

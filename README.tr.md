@@ -173,6 +173,46 @@ oturumluk proje ayarlarında anlamlıdır). `asyncRewake` desteğinin kullandı�
 olmadığını [Claude Code kanca belgesinden](https://code.claude.com/docs/en/hooks) kontrol edin.
 Diğer uygulamalar için [uyandırma adaptörlerini](docs/wake-adapters.tr.md) kullanın.
 
+#### Oturum uyanmıyorsa
+
+Şu kontrolleri sırayla yapın. Günlükler `<ROOT>\tools\status\wait\` klasöründedir.
+
+1. **Kimlik panoda mı?** `python tools\status.py show` kimlikleri göstermez; `python tools\status.py show --json`
+   çalıştırıp kaydınızın `id` alanına bakın. Uyanması gereken oturumun kimliği olmalı.
+   `python tools\status.py set <kutu> --id <oturum kimliği>` ile yazın. Yanlış kimlik sessizdir: kanca kutu
+   bulamaz ve 0 koduyla çıkar.
+2. **Kanca kutuyu buldu mu?** Önce `<kutu>.log` dosyasına bakın: tur sonunda yazılan bir `started` satırı, kancanın
+   çalıştığını ve kutuyu bulduğunu gösterir. Yoksa `hook.log` dosyasını açın: `<kimlik> -> no box, no watcher`
+   satırı panodaki kimliğin uyuşmadığını gösterir. Başarılı eşleşme `hook.log` dosyasına hiçbir şey yazmaz; bu
+   yüzden `hook.log` dosyasının boş olması tek başına bir şey kanıtlamaz. İki dosyada da yeni satır yoksa Claude
+   Code kancayı çalıştırmamıştır: kaydın Claude Code'un kendi `settings.json` dosyasında `Stop` altında olduğunu ve
+   oturumun değişiklikten sonra en az bir turu bitirdiğini kontrol edin.
+3. **İzleyici ne yaptı?** `<kutu>.log` içindeki `started` yalnız bir izleyicinin başladığını söyler; izleyici
+   sonradan bir satır yazmadan durmuş olabilir (örneğin uygulama kapandığında). `waking`, izleyicinin notunu
+   yazıp 2 koduyla çıktığını gösterir; oturumun ardından uyanıp uyanmadığı Claude Code'a ve `asyncRewake`
+   ayarına bağlıdır. `time ran out`, `--hours` dolunca durduğunu gösterir. Aynı kutu için ikinci izleyicinin
+   hemen çıkması normaldir.
+4. **Mesaj süzüldü mü?** `<kutu>.log` içindeki `filtered (no wake)`, yeni satırların yalnız teşekkür ya da birebir
+   tekrar olduğunu gösterir. Bu satırlar kutuda kalır ve bir sonraki gerçek uyanışta okunur.
+5. **Süre doldu mu?** İzleyici `--hours` (varsayılan 12) ve kancanın `timeout` süresi dolunca durur. Bir sonraki
+   turun sonunda yeniden başlar.
+6. **Elle deneyin.** Deneme klasörü gerçek oturumlarınıza karışmasın diye depo kökünde **yeni bir PowerShell
+   penceresi** açın ve şunları çalıştırın:
+
+   ```powershell
+   $env:AGENTS_ROOT = Join-Path $env:TEMP ("agent-mailbox-hook-" + [guid]::NewGuid())
+   python -B tools\status.py set research --state idle --id demo-123
+   python -B tools\status.py msg research --from coordinator "JOB-1-RESEARCH-v1 | REQUEST | coordinator | Sample request"
+   python -B tools\mailbox_wait.py --id demo-123 --every 1 --hours 0.01
+   $LASTEXITCODE
+   ```
+
+   Bir yeni mesaj notu yazmalı ve `$LASTEXITCODE` 2 olmalıdır. `--id wrong-id` ile çıkış kodu 0 olur ve
+   `hook.log` dosyasına `no box` satırı eklenir. İşiniz bitince pencereyi kapatın.
+
+Uygulama yeniden başladıktan sonra bir oturumun ilk turu bitene kadar izleyicisi olmaz. Bu boşluğu
+[koordinatör izleyicisi](#koordinatör-izleyicisi-coord_watchpy) ve saatlik posta nöbeti kapatır.
+
 ### Koordinatör izleyicisi: `coord_watch.py`
 
 Koordinatör, işleri dağıtan ve kararları toplayan oturumdur (kutu adı `settings.json` içindeki

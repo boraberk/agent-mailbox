@@ -339,6 +339,125 @@ class WakeTests(unittest.TestCase):
                 self.assertEqual(wake.executable(provider, path), [str(path)])
             self.assertRaises(wake.Invalid, wake.executable, "codex", self.exe)
 
+    def test_codex_missing_cli_during_watch_update(self):
+        out = io.StringIO()
+        state_before = {}
+        signer_calls = []
+        step = 0
+        orig_writer = wake.status.mailbox_writer
+        in_writer = [False]
+
+        class TrackWriter:
+            def __enter__(self_w):
+                self_w._cm = orig_writer()
+                res = self_w._cm.__enter__()
+                in_writer[0] = True
+                return res
+
+            def __exit__(self_w, *exc):
+                in_writer[0] = False
+                return self_w._cm.__exit__(*exc)
+
+        def check_signer(path):
+            self.assertFalse(in_writer[0], "signer check must run outside mailbox_writer")
+            signer_calls.append(step)
+            return "OpenAI OpCo, LLC"
+
+        def next_poll(seconds):
+            nonlocal step
+            step += 1
+            if step == 1:
+                state_before["bytes"] = self.state.read_bytes()
+            elif step == 2:
+                self.exe.unlink()
+                self.append("during update", "peer")
+            elif step == 3:
+                self.assertEqual(self.state.read_bytes(), state_before["bytes"])
+                self.exe.write_bytes(b"updated executable")
+            elif step == 4:
+                raise KeyboardInterrupt()
+
+        self.signer.side_effect = check_signer
+        with patch.object(wake.status, "mailbox_writer", TrackWriter), \
+                patch.object(wake.time, "sleep", side_effect=next_poll), redirect_stdout(out):
+            self.assertEqual(wake.main(self.args[:-1] + ["--watch"]), 130)
+        self.assertEqual([json.loads(s)["status"] for s in out.getvalue().splitlines()],
+                         ["initialized", "idle", "unavailable", "accepted"])
+        self.assertNotIn(1, signer_calls)
+        self.run_provider.assert_called_once()
+        self.call("idle")
+        self.run_provider.assert_called_once()
+
+    def test_codex_watch_vanishes_during_signer_check(self):
+        out = io.StringIO()
+        state_before = {}
+        step = 0
+        vanished = [False]
+
+        def flaky_signer(path):
+            if step == 1 and not vanished[0]:
+                vanished[0] = True
+                self.exe.unlink()
+                raise wake.Invalid()
+            return "OpenAI OpCo, LLC"
+
+        def next_poll(seconds):
+            nonlocal step
+            step += 1
+            if step == 1:
+                state_before["bytes"] = self.state.read_bytes()
+                self.append("vanishes mid-check", "peer")
+            elif step == 2:
+                self.assertEqual(self.state.read_bytes(), state_before["bytes"])
+                self.exe.write_bytes(b"restored executable")
+            elif step == 3:
+                raise KeyboardInterrupt()
+
+        self.signer.side_effect = flaky_signer
+        with patch.object(wake.time, "sleep", side_effect=next_poll), redirect_stdout(out):
+            self.assertEqual(wake.main(self.args[:-1] + ["--watch"]), 130)
+        self.assertEqual([json.loads(s)["status"] for s in out.getvalue().splitlines()],
+                         ["initialized", "unavailable", "accepted"])
+        self.run_provider.assert_called_once()
+
+    def test_codex_watch_wrong_signature_stays_invalid(self):
+        out = io.StringIO()
+        state_before = {}
+        step = 0
+
+        def next_poll(seconds):
+            nonlocal step
+            step += 1
+            if step == 1:
+                state_before["bytes"] = self.state.read_bytes()
+                self.signer.return_value = "Other Org"
+                self.append("tampered binary", "peer")
+            else:
+                self.fail("watch must stop on invalid signature")
+
+        with patch.object(wake.time, "sleep", side_effect=next_poll), redirect_stdout(out):
+            self.assertEqual(wake.main(self.args[:-1] + ["--watch"]), 2)
+        self.assertEqual([json.loads(s)["status"] for s in out.getvalue().splitlines()],
+                         ["initialized", "invalid"])
+        self.assertEqual(self.state.read_bytes(), state_before["bytes"])
+        self.run_provider.assert_not_called()
+
+    def test_codex_missing_cli_once_and_after_reservation(self):
+        self.call("initialized")
+        before = self.state.read_bytes()
+        self.append("queued while updating", "peer")
+        self.exe.unlink()
+        self.call("unavailable", 1)
+        self.assertEqual(self.state.read_bytes(), before)
+        self.run_provider.assert_not_called()
+
+        self.exe.write_bytes(b"restored executable")
+        self.run_provider.side_effect = FileNotFoundError("removed during launch")
+        self.call("uncertain", 1)
+        self.run_provider.side_effect = None
+        self.call("uncertain", 1)
+        self.run_provider.assert_called_once()
+
 
 if __name__ == "__main__":
     sys.addaudithook(deny)

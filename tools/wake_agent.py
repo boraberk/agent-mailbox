@@ -248,14 +248,33 @@ def plan(args):
     return path, state, "ready" if phase == "reserved" else phase
 
 
+def recheck_codex(args, tool):
+    try:
+        require(validate(args) == tool)
+    except Invalid:
+        Path(args.executable).lstat()
+        raise
+
+
 def tick(args, tool):
     if args.dry_run:
         return plan(args)[2]
-    with status.mailbox_writer():
-        path, state, outcome = plan(args)
-        if state is not None:
-            STORE.mkdir(exist_ok=True)
-            persist(path, state)
+    checked = False
+    codex_watch = args.provider == "codex" and not args.once
+    while True:
+        if codex_watch and not checked and plan(args)[2] == "ready":
+            recheck_codex(args, tool)
+            checked = True
+        with status.mailbox_writer():
+            path, state, outcome = plan(args)
+            if outcome == "ready" and codex_watch:
+                if not checked:
+                    continue
+                check_path(Path(args.executable), single=False)
+            if state is not None:
+                STORE.mkdir(exist_ok=True)
+                persist(path, state)
+            break
     if outcome != "ready":
         return outcome
     # A crash here leaves "reserved". Never roll that cursor back or resend the group.
@@ -305,6 +324,10 @@ def main(argv=None):
                     if args.once:
                         raise
                     outcome = "busy" if isinstance(exc, TimeoutError) else "unavailable"
+                except FileNotFoundError:
+                    if args.once or args.provider != "codex":
+                        raise
+                    outcome = "unavailable"
                 if args.once:
                     return emit(outcome)
                 if outcome != previous or outcome == "accepted":

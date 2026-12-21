@@ -174,7 +174,13 @@ postaları elle inceleyin.
 | `invalid`, `unavailable` | Programı, imzayı, UUID'yi, kutu listesini, izinleri ve veri kökünü kontrol edin. Kayıtlı sayacı değiştirmeyin. |
 
 Adaptör yeni postayı gruplar. İstemciyi çağırmadan önce denemeyi kaydeder ve
-okundu işaretine dokunmaz. Uyarı, zaman aşımı veya kesinti durumunda aynı gruba
-otomatik olarak ikinci çağrı yapılmaz. Müdahale etmeden önce `--peek` ile kutuyu
-ve ilgili sohbeti kontrol edin. İstemcinin bildirimi kabul etmesi işin tamamlandığını
-kanıtlamaz. Codex izleyicisini Ctrl+C ile durdurun. Yeniden başlatırken aynı ayarları kullanın.
+okundu işaretine dokunmaz. Çalışan bir Codex `--watch` sürecinde aynı ayarlanmış program yolu
+rezervasyon öncesinde geçici olarak yoksa (örneğin Codex CLI güncellemesi sırasında) imleç
+ilerlemez; `--watch` `unavailable` bildirir ve aynı güvenilir yol geri geldiğinde bir kez teslim
+etmeyi dener. İlk başlangıçta veya `--once` sırasında program yoksa komut `unavailable` ile çıkar;
+program geri gelince yeniden başlatılmalıdır. Windows ön kontrolde yanlış yayıncı veya geçersiz
+imza yine `invalid` ile reddedilir. Bu mekanizma teslim garantisi vermez: rezervasyon sonrasında
+hata, uyarı, zaman aşımı veya kesinti olursa durum `uncertain` kalır ve aynı gruba otomatik olarak
+ikinci çağrı yapılmaz. Müdahale etmeden önce `--peek` ile kutuyu ve ilgili sohbeti kontrol edin. İstemcinin
+bildirimi kabul etmesi işin tamamlandığını kanıtlamaz. Codex izleyicisini Ctrl+C ile durdurun.
+Yeniden başlatırken aynı ayarları kullanın.

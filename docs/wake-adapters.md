@@ -168,7 +168,14 @@ After truncation or archival, use a new box and review any undelivered mail manu
 | `invalid`, `unavailable` | Check the executable, signature, UUID, mailbox list, permissions and data root. Do not edit the stored cursor. |
 
 The adapters group new mail and reserve the attempt before invoking the client.
-They do not advance the mailbox read mark. If the client reports a warning, times out or stops
-after reservation, an attempt can be lost. Inspect the mailbox with `--peek` and check the
-target conversation before intervening. A client accepting a notice does not prove the agent
-finished the work. Stop the Codex watcher with Ctrl+C. Keep the same configuration on restart.
+In a running Codex `--watch` process, if the same configured executable path is temporarily
+missing before reservation (for example during a Codex CLI update), the cursor does not advance;
+`--watch` reports `unavailable` and attempts delivery once when that same trusted path returns.
+If the executable is missing at initial startup or during `--once`, the command exits with
+`unavailable` and must be restarted once the executable is back. On Windows pre-check, a wrong
+publisher or invalid signature is still rejected with `invalid`.
+They do not advance the mailbox read mark. This provides no delivery guarantee: a failure,
+warning, timeout or interruption after reservation leaves `uncertain` and is never retried
+automatically. Inspect the mailbox with `--peek` and check the target conversation before
+intervening. A client accepting a notice does not prove the agent finished the work. Stop the
+Codex watcher with Ctrl+C. Keep the same configuration on restart.

@@ -41,6 +41,7 @@ import config  # noqa: E402
 import status  # noqa: E402
 import mailbox_wait  # noqa: E402  (is_live(box): the session has its own Stop-hook watcher)
 import mail_watch  # noqa: E402  (hourly check for sleeping sessions)
+import usage_watch  # noqa: E402  (one mail per usage window that is nearly used up; idle until something is recorded)
 try:
     import memory_quality  # noqa: E402  (optional: daily shared-memory quality audit)
 except ImportError:
@@ -279,12 +280,19 @@ def main():
     ap.add_argument("--hours", type=float, default=12)
     ap.add_argument("--every", type=float, default=60)
     a = ap.parse_args()
-    t_end = time.time() + a.hours * 3600; last_log = 0
+    t_end = time.time() + a.hours * 3600; last_log = 0; last_usage = 0
     log("start box=%s hours=%g" % (a.box, a.hours))
     state = load_json(STATE, {})
     status_cmd = config.script("status.py")
     me_cmd = config.script("coord_watch.py")
     while time.time() < t_end:
+        if time.time() - last_usage >= usage_watch.EVERY:   # before the mailbox is read: a warning wakes in this round
+            last_usage = time.time()
+            try:
+                for line in usage_watch.check():
+                    log("usage: " + line)
+            except Exception as e:                           # noqa: BLE001 - the watcher must keep running
+                log("usage check failed: %s" % str(e)[:160])
         msgs, seen = status.inbox_read(a.box)
         unread = len(msgs) - seen
         before = dict(state)

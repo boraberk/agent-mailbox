@@ -62,6 +62,9 @@ Dosya yerleri, kökün altındaki varsayılan düzendir. Bu klasörlerin hepsi �
 | `res.py` | kaynak defteri, `nvidia-smi` (varsa) | kaynak defteri | Hayır |
 | `memory.py` | hafıza veritabanı | hafıza veritabanı (silmez, geçmiş tutar) | Hayır |
 | `memory_quality.py` | dış denetleyicinin çıktısı (ayarlıysa) | `memory/QUALITY.md`, `memory/quality_state.json` | Hayır (ayarlıysa sizin denetleyicinizi çalıştırır) |
+| `memory_check.py`, `memory_choice.py` | hafıza veritabanı, yerel bir dosyanın tek satırı | hafıza veritabanı (yalnız ekler) | Hayır |
+| `usage_watch.py` | kaydedilen sayılar, Codex oturum günlükleri (ayarlıysa) | `status/usage/`, koordinatörün kutusu | Hayır |
+| `notes_archive.py` | bir not dosyası | aynı not dosyası ve yeni bir arşiv dosyası | Hayır |
 
 Hiçbir betik model çağırmaz. Model yalnız oturumların kendisidir: uyandırılan oturum kutusunu okur ve ne
 yapacağına kendisi karar verir. Zamanlanmış görevdeki model ise yalnız betiğin listelediği oturumlara sabit bir

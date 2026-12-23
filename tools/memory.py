@@ -33,6 +33,7 @@ Use (python tools/memory.py ...):
   search  "query" [--project p] [--owner o] [--status s] [--all] [--limit 10]
           Finds Turkish text typed without diacritics too (sicak = sıcak; prefixes match). By default wrong/stale
           lessons are hidden; --all shows them.
+          (a lesson whose evidence file is gone, or whose own check fails today, gets a warning line; memory_check.py)
   show ID                          the lesson and its edit history
   edit ID --by experiment --reason "..." [--text ..] [--project ..] [--owner ..] [--job ..] [--evidence ..] [--status ..]
   verify ID --by research --status verified|wrong|stale --reason "..." [--evidence ..]
@@ -309,7 +310,15 @@ def main():
                                           "\n".join(line(b) for b in similar) if similar else ""))
     elif a.cmd == "search":
         r = search(c, " ".join(a.query), a.project, a.owner, a.status, a.show_all, a.limit)
-        out(r, a.json, lambda x: "\n".join(line(y) for y in x) if x else "no results")
+        extra = {}
+        if r and not a.json:                       # is the evidence there, does the lesson's own check hold today?
+            try:
+                import memory_check
+                extra = memory_check.notes([x["id"] for x in r])
+            except Exception:                      # noqa: BLE001 - a search never depends on the check
+                pass
+        out(r, a.json, lambda x: "\n".join(line(y) + ("\n    " + extra[y["id"]] if y["id"] in extra else "") for y in x)
+            if x else "no results")
     elif a.cmd == "show":
         r = c.execute("SELECT * FROM lesson WHERE id=?", (a.id,)).fetchone()
         if not r:

@@ -95,6 +95,9 @@ Bu çekirdek her biri için basit, dosya tabanlı bir çözüm verir.
 | `tools/start_outside_job.py` | Windows: programı zamanlanmış görevin iş grubunun dışında başlatır |
 | `tools/res.py` | Kaynak defteri: CPU, GPU, RAM ve ekran kartı belleği (VRAM) ayırma, sıra, bırakma |
 | `tools/memory.py` | Ortak ders defteri (yerel SQLite dosyası) |
+| `tools/memory_check.py`, `tools/memory_choice.py` | Ders bugün hâlâ doğru mu; çelişen iki dersten hangisi geçerli |
+| `tools/usage_watch.py` | Kullanım sınırına yaklaşınca pencere başına tek uyarı |
+| `tools/notes_archive.py` | Uzun bir not dosyasının en eski bölümlerini arşive taşır |
 | `tools/config.py` | Ortak ayarlar: kök klasör, kutu listesi, kaynak sınırları |
 
 Bütün komutlar kökten ya da tam yolla çalışır. Aşağıdaki örneklerde kök `C:\ajanlar` kabul edilmiştir.
@@ -354,6 +357,47 @@ Türkçe harfsiz de çalışır (`sicak` "sıcak"ı bulur). `--json` makine okun
 (`memory_quality_tool` ayarı; boşsa kapalı) günde bir kez çalıştırır ve son raporu `tools/memory/QUALITY.md`
 dosyasında tutar; `coord_watch.py` bunu düzenli adımında çağırır. Denetleyici yoksa hiçbir şey yapmaz.
 
+İki küçük araç derslerin güncelliğini denetler. Hiçbiri dersi değiştirmez ve hafızada kayıtlı hiçbir şey komut olarak
+çalıştırılmaz.
+
+```
+python tools\memory_check.py set 12 --who analiz --file settings.json --look "timezone" --expect UTC
+python tools\memory_check.py run 12      # (çıkış 0 geçerli, 4 tutmuyor, 3 karar verilemedi)
+python tools\memory_check.py audit       # (dayanak dosyası kaybolan ya da denetimi bugün tutmayan dersler)
+python tools\memory_choice.py attach 12 --who analiz --original "kaynağın özgün cümlesi" --updated 2026-01-14
+python tools\memory_choice.py choose 12 15   # (çıkış 0 seçildi, 3 belirsiz)
+```
+
+`memory_check.py`, kökün içindeki yerel bir dosyanın tek satırına bakar. Artık tutmayan bir dersin altına
+`memory.py search` uyarı satırı ekler. `memory_choice.py` tarihleri ve geçerliliği sabit bir kuralla karşılaştırır, bu
+işi modele bırakmaz. Kayıtlar yetmezse "belirsiz" der ve sorulacak ders sahiplerini yazar. Ayrıntılar
+[hafıza rehberinde](tools/docs/memory.md#is-a-lesson-still-true) (İngilizce).
+
+### Kullanım sınırları: `usage_watch.py`
+
+Aynı planı paylaşan oturumlar bir işin ortasında sınıra takılabilir. Kullanımını görebilen oturum bunu kaydeder:
+
+```
+python tools\usage_watch.py record --source claude --hours 168 --used 91 --resets 2026-01-19T01:00+03:00
+python tools\usage_watch.py status
+python tools\usage_watch.py check --dry-run
+```
+
+`--hours` pencerenin uzunluğu (5, 24, 168 ...), `--used` kullanılan yüzdedir. %90'da ve sonra %98'de koordinatörün
+kutusuna pencere başına birer ileti yazılır. `coord_watch.py` iki dakikada bir baktığı için koordinatör uyanır. Penceresi
+sıfırlanmış ya da çok eski kayıtlar sayılmaz. Codex kendi sayılarını oturum günlüklerine yazar. Bunları okutmak için
+`usage_codex_sessions` ayarına o klasörü yazın. Günlüklerde konuşmaların tamamı bulunduğundan bu özellik başlangıçta
+kapalıdır. Araç yalnızca kullanım sayılarını saklar.
+
+### Uzun not dosyaları: `notes_archive.py`
+
+```
+python tools\notes_archive.py notlar\NOTLAR.md notlar\arsiv\NOTLAR-eski.md --keep-from "Ocak 2026" --dry-run
+```
+
+Verilen metni içeren ilk başlıktan önceki bütün `## ` bölümlerini taşır. Dosyanın başı yerinde kalır ve arşivi gösteren
+kısa bir bölüm eklenir. Hiçbir şey silinmez. O sırada başka bir oturum dosyaya yazarsa hiçbir değişiklik yapılmaz.
+
 ## Mesaj protokolü
 
 Her mesaj tek satırdır:
@@ -417,7 +461,8 @@ Bütün betikler ayarları `tools/config.py` üzerinden okur.
     "dispatch_senders": ["user"],
     "old_names": {},
     "memory_quality_tool": "",
-    "memory_timer_tool": ""
+    "memory_timer_tool": "",
+    "usage_codex_sessions": ""
   }
   ```
 
@@ -432,6 +477,7 @@ Bütün betikler ayarları `tools/config.py` üzerinden okur.
   | `dispatch_senders` | Başka bir kutuya yazdıklarında `coord_watch.py`'nin uyandırma kuyruğuna giren göndericiler (`["user"]`). |
   | `old_names` | Yeniden adlandırılan pano ya da kutular için `{"eski": "yeni"}` (`{}`). |
   | `memory_quality_tool`, `memory_timer_tool` | `memory_quality.py` için isteğe bağlı dış araçlar (boş = kapalı). |
+  | `usage_codex_sessions` | `usage_watch.py` için Codex oturum günlüklerinin klasörü (boş = günlükler açılmaz). |
 
   Varsayılanla `ram` ve `vram` sınırsızdır: paylaştırmak için gerçek sayılar verin. `resources` değerlerini
   makinenin tamamından biraz düşük verin; kalanı işletim sistemi ve masaüstü içindir. `vram` ile `vram_card`

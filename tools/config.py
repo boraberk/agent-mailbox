@@ -32,6 +32,8 @@ Known keys of settings.json (all optional):
   memory_quality_tool  optional external checker run once a day by memory_quality.py (path, relative to ROOT
                        or absolute; empty = feature off)
   memory_timer_tool    optional external tool memory_quality.py runs with --apply each step (empty = off)
+  usage_codex_sessions optional folder with Codex session logs; usage_watch.py reads only their usage-limit numbers
+                       (empty = off, the logs are not opened)
 Standard library only.
 """
 import json
@@ -52,6 +54,7 @@ DEFAULTS = {
     "old_names": {},
     "memory_quality_tool": "",
     "memory_timer_tool": "",
+    "usage_codex_sessions": "",
 }
 DEFAULT_MAILBOXES = ["coordinator", "research", "lab"]
 

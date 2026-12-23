@@ -94,6 +94,9 @@ This core gives a simple, file-based answer to each.
 | `tools/start_outside_job.py` | Windows: start a program outside the job of a scheduled task |
 | `tools/res.py` | Resource book: reserve, queue and release CPU, GPU, RAM and graphics memory (VRAM) |
 | `tools/memory.py` | Shared lesson notebook (a local SQLite file) |
+| `tools/memory_check.py`, `tools/memory_choice.py` | Is a lesson still true today; which of two conflicting lessons is in force |
+| `tools/usage_watch.py` | One warning per window when a usage limit is nearly reached |
+| `tools/notes_archive.py` | Moves the oldest sections of a long notes file into an archive |
 | `tools/config.py` | Shared settings: root folder, mailbox list, resource capacities |
 
 Every command runs from the root or by full path. The examples below assume the root is `C:\agents`.
@@ -348,6 +351,46 @@ Optional daily quality check: `memory_quality.py [--force]` runs an external che
 `memory_quality_tool`; empty = off) once a day and keeps the latest report in `tools/memory/QUALITY.md`;
 `coord_watch.py` calls it on its regular step. Without a checker it does nothing.
 
+Two small tools keep the lessons honest. Neither changes a lesson, and nothing stored in the memory is executed.
+
+```
+python tools\memory_check.py set 12 --who analysis --file settings.json --look "timezone" --expect UTC
+python tools\memory_check.py run 12      # (exit 0 holds, 4 refuted, 3 cannot tell)
+python tools\memory_check.py audit       # (lessons whose evidence file is gone or whose check fails today)
+python tools\memory_choice.py attach 12 --who analysis --original "exact source text" --updated 2026-01-14
+python tools\memory_choice.py choose 12 15   # (exit 0 chosen, 3 undecided)
+```
+
+`memory_check.py` looks at one line of a local file inside the root. `memory.py search` then adds a warning line under a
+lesson that no longer holds. `memory_choice.py` compares dates and validity by a fixed rule, so no model has to weigh
+them. If the records do not settle it, the answer is "undecided" with the owners to ask. More in the
+[memory guide](tools/docs/memory.md#is-a-lesson-still-true).
+
+### Usage limits: `usage_watch.py`
+
+Sessions that share one plan can run into its limit in the middle of a job. A session that sees its usage records it:
+
+```
+python tools\usage_watch.py record --source claude --hours 168 --used 91 --resets 2026-01-19T01:00+01:00
+python tools\usage_watch.py status
+python tools\usage_watch.py check --dry-run
+```
+
+`--hours` is the length of the window (5, 24, 168 ...), `--used` the per cent used. At 90 % and again at 98 % the
+coordinator's box gets one message per window. `coord_watch.py` checks every two minutes, so the coordinator wakes. A
+number is ignored after its window has reset or when it is too old. Codex writes its own numbers into its session logs; to
+read them, set `usage_codex_sessions` to that folder. This is off by default, because those logs hold whole conversations.
+The tool keeps only the usage numbers.
+
+### Long notes files: `notes_archive.py`
+
+```
+python tools\notes_archive.py notes\NOTES.md notes\archive\NOTES-old.md --keep-from "January 2026" --dry-run
+```
+
+Moves every `## ` section before the first heading that contains the given text. The header stays, and a pointer to the
+archive is added. Nothing is deleted. If another session writes to the file meanwhile, nothing changes.
+
 ## Message protocol
 
 Every message is one line:
@@ -408,7 +451,8 @@ All scripts read their settings through `tools/config.py`.
     "dispatch_senders": ["user"],
     "old_names": {},
     "memory_quality_tool": "",
-    "memory_timer_tool": ""
+    "memory_timer_tool": "",
+    "usage_codex_sessions": ""
   }
   ```
 
@@ -423,6 +467,7 @@ All scripts read their settings through `tools/config.py`.
   | `dispatch_senders` | Senders whose mail in another box makes `coord_watch.py` queue a wake-up (`["user"]`). |
   | `old_names` | `{"old": "new"}` for renamed boards or mailboxes (`{}`). |
   | `memory_quality_tool`, `memory_timer_tool` | Optional external tools for `memory_quality.py` (empty = off). |
+  | `usage_codex_sessions` | Folder with Codex session logs, for `usage_watch.py` (empty = the logs are not opened). |
 
   With the defaults, `ram` and `vram` are not limited: set real numbers to share them. Give `resources` a little
   less than the whole machine; the rest is for the operating system and the desktop. The gap between `vram` and

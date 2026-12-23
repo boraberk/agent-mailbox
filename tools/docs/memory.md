@@ -247,3 +247,37 @@ A mailbox is just a file: `<ROOT>/tools/status/inbox/<NAME>.jsonl`. It is create
 - Opening a box installs no watcher, sends no mail and grants no access.
 - After that, the session creates its own board entry with its id:
   `python tools/status.py set NAME --id <session id>`. Waking on mail depends on this entry.
+
+## Is a lesson still true?
+
+A lesson stays in the notebook when the tool it describes changes. Two optional records help. Only the lesson's owner or
+the session that added it can write them. Older records are kept, the newest one counts.
+
+**A check (`memory_check.py`).** "In this file, the one line that contains LOOK must also contain EXPECT", or "this file
+exists". The check must hold when you write it.
+
+```
+python tools/memory_check.py set 12 --who experiment --file settings.json --look "timezone" --expect UTC
+python tools/memory_check.py run 12
+```
+
+- `run` prints the lesson and today's line. If the check fails, it prints only today's line, so an old lesson does not
+  compete with fresh evidence.
+- `search` adds "checked today: holds" or a warning under the lesson. It also warns when the evidence file is gone.
+- A failed check does not change the lesson. Its owner corrects it or marks it `stale`.
+- Only files inside `<ROOT>` can be checked. Mail, board, memory, credential files, keys and databases are closed.
+- "holds" speaks for that one line. Do not point a check at a comment, a log or a file that changes daily.
+
+**A source record (`memory_choice.py`).** The exact sentence of the source and its dates. `choose` then compares two
+conflicting lessons by a fixed rule:
+
+1. A source outside its validity dates, or a lesson marked `wrong` or `stale`, is out.
+2. If exactly one of the two was seen applied today (`--observed`), it wins.
+3. Otherwise the newer update date wins.
+
+In every unclear case the answer is "undecided": apply neither and ask the owners it names.
+
+```
+python tools/memory_choice.py attach 12 --who experiment --original "exact source text" --updated 2026-01-14
+python tools/memory_choice.py choose 12 15
+```

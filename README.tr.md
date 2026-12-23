@@ -88,9 +88,11 @@ Bu çekirdek her biri için basit, dosya tabanlı bir çözüm verir.
 | `tools/status.py` | Pano, posta kutuları, iş kodu sayacı, yazma kilidi |
 | `tools/mailbox_wait.py` | Claude Code için boş oturumu uyandıran Stop kancası |
 | `tools/wake_agent.py` | Codex CLI ve Antigravity için isteğe bağlı uyandırma adaptörleri |
+| `tools/wake_pause.py` | Bu adaptörleri belli bir saate kadar duraklatır, örneğin kullanım sınırı dolduğunda |
 | `tools/coord_watch.py` | Koordinatör oturumunun izleyicisi: kendi postası ve öteki kutular için uyandırma kuyruğu |
 | `tools/mail_watch.py`, `tools/mail_watch_task.py` | Saatlik posta nöbeti: izleyiciler kapalıyken uyuyan oturumları bulur |
 | `tools/login_notifier.py` | Windows girişinde başlar, kapalı oturuma posta gelince bildirim gösterir |
+| `tools/start_outside_job.py` | Windows: programı zamanlanmış görevin iş grubunun dışında başlatır |
 | `tools/res.py` | Kaynak defteri: CPU, GPU, RAM ve ekran kartı belleği (VRAM) ayırma, sıra, bırakma |
 | `tools/memory.py` | Ortak ders defteri (yerel SQLite dosyası) |
 | `tools/config.py` | Ortak ayarlar: kök klasör, kutu listesi, kaynak sınırları |
@@ -282,6 +284,22 @@ python  -B C:\ajanlar\tools\login_notifier.py --once --dry-run # (tek tur, bildi
 ```
 
 Kurulum: `Win+R` ile `shell:startup` klasörünü açın ve ilk komutu çalıştıran bir kısayol ekleyin.
+
+### Zamanlanmış görevden program başlatma: `start_outside_job.py`
+
+Görev Zamanlayıcı, bir görevin başlattığı her şeyi Windows'un iş grubu (job) dediği bir gruba koyar ve süreçlerin bu
+gruptan ayrılmasına izin vermez. Kendini ayırması gereken bir arka plan sunucusu bu yüzden "erişim reddedildi" hatası
+verir. Aynı komut terminalde çalışır. Bu araç süreci Windows'un yönetim hizmetine (WMI) açtırır. Program böylece grubun
+dışında, aynı kullanıcıyla ve aynı ortam değişkenleriyle başlar.
+
+```
+python -B C:\ajanlar\tools\start_outside_job.py -- C:\yol\program.exe <seçenekler>               # (başlat ve dön)
+python -B C:\ajanlar\tools\start_outside_job.py --wait 240 -- C:\yol\program.exe <seçenekler>    # (bitmesini bekle)
+```
+
+Tek bir JSON satırı yazar. `started` başladığını, `exited` bittiğini gösterir ve programın çıkış kodunu `exit_code`
+alanında verir. `refused` ise kesinlikle hiçbir şey başlamamıştır. `unknown` ise program çalışıyor olabilir. Yeniden
+başlatmadan önce kontrol edin.
 
 ### Kaynak defteri: `res.py`
 

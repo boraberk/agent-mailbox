@@ -23,6 +23,7 @@ sys.path.insert(0, str(HERE))
 import config
 import mailbox_wait
 import status
+import wake_pause
 
 STORE = Path(status.BOARD) / "wake_agent"
 INTERVAL = 20
@@ -256,17 +257,25 @@ def recheck_codex(args, tool):
         raise
 
 
+def paused(args, outcome):
+    """A pause holds back only the notice. Baselines and filtered mail are recorded as usual, so nothing is skipped."""
+    return outcome == "ready" and bool(wake_pause.active(args.box))
+
+
 def tick(args, tool):
     if args.dry_run:
-        return plan(args)[2]
+        outcome = plan(args)[2]
+        return "paused" if paused(args, outcome) else outcome
     checked = False
     codex_watch = args.provider == "codex" and not args.once
     while True:
-        if codex_watch and not checked and plan(args)[2] == "ready":
+        if codex_watch and not checked and not wake_pause.active(args.box) and plan(args)[2] == "ready":
             recheck_codex(args, tool)
             checked = True
         with status.mailbox_writer():
             path, state, outcome = plan(args)
+            if paused(args, outcome):
+                return "paused"
             if outcome == "ready" and codex_watch:
                 if not checked:
                     continue

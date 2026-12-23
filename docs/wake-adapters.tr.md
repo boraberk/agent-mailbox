@@ -168,6 +168,7 @@ postaları elle inceleyin.
 |---|---|
 | `initialized`, `idle`, `filtered` | Bildirim gönderilmedi. Gerekirse eski iletileri elle kontrol edin. |
 | `ready` | Önizlemede yeni posta bulundu. |
+| `paused` | Yeni posta [duraklatmanın](#adaptörleri-duraklatın) bitmesini bekliyor. |
 | `accepted` | İstemci komutu kabul etti. Bildirimi hedef sohbette kontrol edin. |
 | `uncertain` | Zaman aşımı veya tanınmayan yanıtta bildirim ulaşmış olabilir. Yinelemeden önce sohbeti kontrol edin. |
 | `busy` | Kutuyu başka bir izleyicinin kilitleyip kilitlemediğine bakın. |
@@ -184,3 +185,19 @@ hata, uyarı, zaman aşımı veya kesinti olursa durum `uncertain` kalır ve ayn
 ikinci çağrı yapılmaz. Müdahale etmeden önce `--peek` ile kutuyu ve ilgili sohbeti kontrol edin. İstemcinin
 bildirimi kabul etmesi işin tamamlandığını kanıtlamaz. Codex izleyicisini Ctrl+C ile durdurun.
 Yeniden başlatırken aynı ayarları kullanın.
+
+## Adaptörleri duraklatın
+
+Her bildirim ücretli bir model turu başlatabilir. Bildirimleri, örneğin kullanım sınırı sıfırlanana kadar bekletmek için
+aynı veri kökünde aşağıdaki komutlardan birini kullanın. Çalışan izleyiciler bir sonraki kontrolde buna uyar.
+
+```powershell
+python -B tools/wake_pause.py --hours 12
+python -B tools/wake_pause.py --until 2030-01-31T09:30+03:00 --box codex    # kendi saatiniz, en çok 14 gün sonrası
+python -B tools/wake_pause.py            # göster
+python -B tools/wake_pause.py --clear    # hemen bitir
+```
+
+Posta yine kutu dosyasına yazılır. Duraklatma bitince ilk kontrol, bekleyen bütün postalar için tek bildirim gönderir.
+Duraklatma kendiliğinden biter, en çok 14 gün sürer ve yeniden başlatmadan etkilenmez. Okunamayan bir not duraklatma
+sayılmaz. Claude Code kancası, `coord_watch.py` ve saatlik posta nöbeti bu nota bakmaz.

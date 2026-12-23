@@ -15,6 +15,7 @@ ROOT = Path(tempfile.mkdtemp(prefix="wake_test_")).resolve()
 os.environ["AGENTS_ROOT"] = str(ROOT)
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import wake_agent as wake
+import wake_pause
 
 
 def deny(event, args):
@@ -457,6 +458,98 @@ class WakeTests(unittest.TestCase):
         self.run_provider.side_effect = None
         self.call("uncertain", 1)
         self.run_provider.assert_called_once()
+
+
+    def pause(self, seconds=3600, boxes=None):
+        self.addCleanup(wake_pause.note().unlink, missing_ok=True)
+        wake_pause.write(wake_pause.time.time() + seconds, boxes)
+
+    def test_pause_holds_the_notice_and_skips_nothing(self):
+        self.call("initialized")
+        before = self.state.read_bytes()
+        self.pause()
+        self.append("first")
+        self.append("second")
+        self.call("paused")
+        self.call("paused", args=[*self.args, "--dry-run"])
+        self.assertEqual(self.state.read_bytes(), before)
+        self.run_provider.assert_not_called()
+        wake_pause.note().unlink()
+        self.call("accepted")
+        self.call("idle")
+        self.run_provider.assert_called_once()
+
+    def test_first_run_during_a_pause_sets_the_baseline(self):
+        self.append("old")
+        self.pause()
+        self.call("initialized")
+        self.append("new")
+        self.call("paused")
+        wake_pause.note().unlink()
+        self.call("accepted")
+
+    def test_pause_of_another_box(self):
+        self.call("initialized")
+        self.pause(boxes=["other"])
+        self.append()
+        self.call("accepted")
+
+    def test_pause_in_watch_mode_needs_no_executable(self):
+        self.call("initialized")
+        self.append()
+        self.pause()
+        outcomes, checks = [], []
+        def step(seconds):
+            checks.append(len(self.run_provider.call_args_list))
+            if len(checks) == 1:
+                self.exe.unlink()                      # an update may replace the program during the pause
+            elif len(checks) == 2:
+                self.exe.write_bytes(b"new executable")
+                wake_pause.note().unlink()
+            else:
+                raise KeyboardInterrupt
+        output = io.StringIO()
+        with patch.object(wake.time, "sleep", step), redirect_stdout(output):
+            wake.main([a if a != "--once" else "--watch" for a in self.args])
+        outcomes = [json.loads(line)["status"] for line in output.getvalue().splitlines()]
+        self.assertEqual(outcomes, ["paused", "accepted"])
+        self.assertEqual(checks, [0, 0, 1])
+
+    def test_bad_or_old_notes_are_ignored(self):
+        self.pause()
+        path, now = wake_pause.note(), 1_000_000
+        self.assertEqual(wake_pause.active("codex", now), 0)      # far more than 14 days ahead of this clock
+        for text in ("", "{", "[]", "{}", '{"until": 1000060}', '{"until": "1000060", "boxes": null}',
+                     '{"until": true, "boxes": null}', '{"until": 1000000, "boxes": null}', '{"until": 999999, "boxes": null}',
+                     '{"until": 1000060, "boxes": "codex"}', '{"until": 1000060, "boxes": []}'):
+            path.write_text(text)
+            self.assertEqual(wake_pause.active("codex", now), 0, text)
+        path.write_text('{"until": 1000060, "boxes": ["codex"]}')
+        self.assertEqual((wake_pause.active("codex", now), wake_pause.active("gemini", now)), (1000060, 0))
+        for until in (now, now - 1, now + wake_pause.LONGEST + 1):
+            with self.assertRaises(ValueError):
+                wake_pause.write(until, None, now)
+
+    def test_pause_commands(self):
+        def command(*args):
+            output = io.StringIO()
+            with redirect_stdout(output):
+                self.assertEqual(wake_pause.main(list(args)), 0)
+            return output.getvalue()
+        self.addCleanup(wake_pause.note().unlink, missing_ok=True)
+        self.assertIn("no pause", command())
+        self.assertIn("codex, gemini", command("--hours", "2", "--box", "gemini", "--box", "codex"))
+        self.assertIn("all adapter boxes", command("--hours", "0.5"))
+        self.assertIn("paused until", command())
+        wake_pause.note().write_text(json.dumps({"until": int(wake_pause.time.time()) + 60, "boxes": ["codex", 5]}))
+        self.assertIn("codex, 5", command())
+        self.assertIn("no pause", command("--clear"))
+        for bad in (["--hours", "0"], ["--hours", "400"], ["--hours", "nan"], ["--until", "2030-01-01T10:00"], ["--until", "x"],
+                    ["--box", "codex"], ["--hours", "1", "--box", "../x"]):
+            with self.assertRaises(SystemExit) as stop, patch.object(sys, "stderr", io.StringIO()):
+                wake_pause.main(bad)
+            self.assertEqual(stop.exception.code, 2)
+        self.assertFalse(wake_pause.note().exists())
 
 
 if __name__ == "__main__":

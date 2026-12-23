@@ -162,6 +162,7 @@ After truncation or archival, use a new box and review any undelivered mail manu
 |---|---|
 | `initialized`, `idle`, `filtered` | No notice was sent. Check older messages manually if needed. |
 | `ready` | A preview found new mail. |
+| `paused` | New mail is waiting for the end of a [pause](#pause-the-adapters). |
 | `accepted` | The client acknowledged the command. Look for the notice in the intended conversation. |
 | `uncertain` | Check the session before retrying. A timeout or an unfamiliar response can mean the notice already arrived. |
 | `busy` | Check for another watcher holding the box lock. |
@@ -179,3 +180,19 @@ warning, timeout or interruption after reservation leaves `uncertain` and is nev
 automatically. Inspect the mailbox with `--peek` and check the target conversation before
 intervening. A client accepting a notice does not prove the agent finished the work. Stop the
 Codex watcher with Ctrl+C. Keep the same configuration on restart.
+
+## Pause the adapters
+
+Every notice can start a paid model turn. To hold them back, for example until a usage limit resets, run one of these
+in the same data root. Running watchers follow at their next check.
+
+```powershell
+python -B tools/wake_pause.py --hours 12
+python -B tools/wake_pause.py --until 2030-01-31T09:30+01:00 --box codex    # your own time, at most 14 days ahead
+python -B tools/wake_pause.py            # show it
+python -B tools/wake_pause.py --clear    # end it now
+```
+
+Mail is still delivered to the mailbox file. After the pause, the first check sends one notice for all mail that waited.
+A pause ends by itself, lasts at most 14 days and survives a restart. An unreadable note counts as no pause. The Claude
+Code hook, `coord_watch.py` and the hourly mail watch do not follow it.

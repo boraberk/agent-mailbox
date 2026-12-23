@@ -87,9 +87,11 @@ This core gives a simple, file-based answer to each.
 | `tools/status.py` | Board, mailboxes, job-code counter, write lock |
 | `tools/mailbox_wait.py` | Claude Code Stop hook for idle sessions |
 | `tools/wake_agent.py` | Optional Codex CLI and Antigravity wake-up adapters |
+| `tools/wake_pause.py` | Pause those adapters until a given time, for example while a usage limit is reached |
 | `tools/coord_watch.py` | Watcher for the coordinator session: its own mail plus a wake-up queue for other boxes |
 | `tools/mail_watch.py`, `tools/mail_watch_task.py` | Hourly mail watch: finds sleeping sessions while the watchers are down |
 | `tools/login_notifier.py` | Starts at Windows sign-in, shows a notification when a closed session gets mail |
+| `tools/start_outside_job.py` | Windows: start a program outside the job of a scheduled task |
 | `tools/res.py` | Resource book: reserve, queue and release CPU, GPU, RAM and graphics memory (VRAM) |
 | `tools/memory.py` | Shared lesson notebook (a local SQLite file) |
 | `tools/config.py` | Shared settings: root folder, mailbox list, resource capacities |
@@ -278,6 +280,20 @@ python  -B C:\agents\tools\login_notifier.py --once --dry-run # (one round, no n
 ```
 
 Setup: open the `shell:startup` folder with `Win+R` and add a shortcut that runs the first command.
+
+### Starting programs from a scheduled task: `start_outside_job.py`
+
+Task Scheduler puts everything a task starts into a Windows job that does not allow a process to leave it. A background
+server that must detach itself then fails with "access denied", although the same command works in a terminal. This tool
+asks Windows (WMI) to create the process, so it starts outside that job, as the same user and with the same environment.
+
+```
+python -B C:\agents\tools\start_outside_job.py -- C:\path\program.exe <arguments>               # (start and return)
+python -B C:\agents\tools\start_outside_job.py --wait 240 -- C:\path\program.exe <arguments>    # (wait for its end)
+```
+
+It prints one JSON line. `started` and `exited` (with the program's `exit_code`) are clear. After `refused` surely nothing
+was started. After `unknown` the program may be running: check before you start it again.
 
 ### Resource book: `res.py`
 

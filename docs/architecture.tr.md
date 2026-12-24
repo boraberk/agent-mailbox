@@ -64,6 +64,7 @@ Dosya yerleri, kökün altındaki varsayılan düzendir. Bu klasörlerin hepsi �
 | `memory_quality.py` | dış denetleyicinin çıktısı (ayarlıysa) | `memory/QUALITY.md`, `memory/quality_state.json` | Hayır (ayarlıysa sizin denetleyicinizi çalıştırır) |
 | `memory_check.py`, `memory_choice.py` | hafıza veritabanı, yerel bir dosyanın tek satırı | hafıza veritabanı (yalnız ekler) | Hayır |
 | `usage_watch.py` | kaydedilen sayılar, Codex oturum günlükleri (ayarlıysa) | `status/usage/`, koordinatörün kutusu | Hayır |
+| `away.py` | `teams` ayarı, `usage_watch.py` sayıları | `status/away/`, dönüşte bekleyen iletiler kutulara | Hayır |
 | `notes_archive.py` | bir not dosyası | aynı not dosyası ve yeni bir arşiv dosyası | Hayır |
 
 Hiçbir betik model çağırmaz. Model yalnız oturumların kendisidir: uyandırılan oturum kutusunu okur ve ne

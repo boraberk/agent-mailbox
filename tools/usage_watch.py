@@ -14,6 +14,8 @@ Where the numbers come from:
     logs are searched for their "rate_limits" numbers. Off by default. Only these numbers are kept, no other text.
 At 90 % one early warning per window, at 98 % one stop warning, as mail to the coordinator's box. coord_watch.py runs the
 check every two minutes, so the coordinator wakes and passes it on. No model and no network is used.
+If settings.json "teams" has a team with the same name as --source, that team also counts as away from 98 % until the
+reset, so automatic mail does not pile up for it (away.py). This needs --resets.
 A number is ignored when its window has reset, or when it is too old to trust (older than 1.2 window lengths, at most a
 day). A warning that could not be written is tried again at the next check.
 Files: tools/status/usage/ (records.json, warned.json, usage.log). Test: python -B tools/usage_watch_test.py
@@ -29,6 +31,7 @@ import time
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import away
 import config
 import status
 
@@ -172,10 +175,10 @@ def check(dry_run=False, now=None):
     if not RECORDS.exists() and not config.setting("usage_codex_sessions", ""):
         return []
     FOLDER.mkdir(parents=True, exist_ok=True)
-    sent = []
+    sent, known = [], rows(now)
     with status.file_lock(str(FOLDER / "usage.lock")):
         warned = load(WARNED)
-        for r in rows(now):
+        for r in known:
             if r["used"] is None or r["used"] < EARLY:
                 continue
             stop = r["used"] >= STOP
@@ -195,6 +198,11 @@ def check(dry_run=False, now=None):
             warned[keys[0 if stop else 1]] = {"resets": r["resets"], "at": now}
             save(WARNED, warned)                   # after the mail: a failure before this line is tried again
             log("warned: " + text)
+    if not dry_run:
+        try:
+            away.sync(known, STOP, now)
+        except (OSError, ValueError) as exc:       # the warnings are out; tried again at the next check
+            log("teams not marked: %s" % str(exc)[:160])
     return sent
 
 

@@ -120,6 +120,9 @@ Kutuya bir JSON satırı eklenir:
 `at` yerel saattir. `--id`, alıcının doğrudan yanıt verebilmesi içindir. Yazma bir kilit altında yapılır; kilit
 4 saniye meşgulse komut hiçbir şey yazmadan hata verir ve yeniden denenir. Kutu yalnız sonuna ekleyerek büyür.
 
+Alıcı [yok](../README.tr.md#yok-olan-ekipler-awaypy) olarak işaretliyse satır bekletilir, dönüşte teslim edilir ve komut
+bunu yazar. Otomatik ileti (`--auto`) ise 75 çıkış koduyla reddedilir.
+
 Kullandığınız uygulama oturumlar arası doğrudan mesajı destekliyorsa önce o denenebilir. Kutu her durumda kalıcı
 kayıttır ve alıcı kapalıyken tek güvenilir yoldur.
 

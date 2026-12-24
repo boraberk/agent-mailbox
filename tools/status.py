@@ -31,6 +31,8 @@ Mailbox (fallback when a session is closed and a direct message cannot reach it)
   python tools/status.py msg coordinator --from research "heartbeat died; details in <path>"
   python tools/status.py inbox coordinator          (print unread messages and mark them read)
   python tools/status.py inbox coordinator --peek   (print without marking)
+For a team or box that is away (away.py), `msg` holds the message until the return, and refuses automatic mail
+(--auto, or AGENT_MAIL_AUTO=1 in the environment) with exit code 75; --force delivers anyway.
 Every session reads its own inbox when it starts or resumes. `show` lists unread counts.
 Messages are kept in status/inbox/<name>.jsonl (append-only; nothing is deleted).
 Write lock: `msg` appends while holding the first byte of status/inbox/.lock/writer.lock. Any other program that
@@ -218,8 +220,18 @@ def read_records(path):
 
 
 def append_record(path, record):
-    data = (json.dumps(record, ensure_ascii=False) + "\n").encode("utf-8")
-    with mailbox_writer(), open(path, "a+b") as f:
+    with mailbox_writer():
+        append_line(path, record)
+
+
+def append_line(path, record):
+    """append_record for a caller that already holds the writer lock"""
+    append_bytes(path, (json.dumps(record, ensure_ascii=False) + "\n").encode("utf-8"))
+
+
+def append_bytes(path, data):
+    """append whole lines, closing a torn last line first; the caller holds the writer lock"""
+    with open(path, "a+b") as f:
         if os.name == "nt" and os.path.basename(os.path.realpath(path)) != os.path.basename(path):
             raise ValueError("mailbox name changed")
         if f.seek(0, os.SEEK_END):
@@ -377,6 +389,9 @@ def show(stale_h, as_json, out=sys.stdout):
     if unread:
         out.write("UNREAD MAIL: " + ", ".join("%s %d" % kv for kv in sorted(unread.items())) +
                   "   (status.py inbox <name>)\n")
+    import away
+    for line in away.summary():
+        out.write("AWAY: " + line + "\n")
     if not es:
         out.write("(board empty: sessions add themselves with status.py set <name> ...)\n"); return
     for d in es:
@@ -479,6 +494,9 @@ def main():
     m.add_argument("to"); m.add_argument("text", nargs="+")
     m.add_argument("--from", dest="sender", required=True, help="your board name")
     m.add_argument("--id", help="your session id, so the reader can answer")
+    m.add_argument("--auto", action="store_true",
+                   help="mail written by a tool: refused with exit code 75 while the recipient is away (away.py)")
+    m.add_argument("--force", action="store_true", help="deliver even if the recipient is away")
     ib = sub.add_parser("inbox", help="print unread messages of a mailbox and mark them read")
     ib.add_argument("name"); ib.add_argument("--peek", action="store_true", help="do not mark as read")
     ib.add_argument("--all", action="store_true", help="print read messages too")
@@ -495,9 +513,25 @@ def main():
         os.makedirs(INBOX, exist_ok=True)
         rec = {"at": time.strftime("%Y-%m-%d %H:%M:%S"), "from": a.sender, "text": " ".join(a.text)}
         if a.id: rec["id"] = a.id
-        append_record(box, rec)
-        print("left for %s: %s" % (a.to, box)); return
+        import away
+        name = os.path.basename(box)[:-6]
+        away.release([name])                     # mail held for a box that is back goes first
+        with mailbox_writer():                   # decided and written under one lock, so a return cannot slip between
+            what, end = ("deliver", "") if a.force else away.decide(
+                name, a.sender, a.auto or os.environ.get("AGENT_MAIL_AUTO") == "1")
+            if what == "deliver":
+                append_line(box, rec)
+            elif what == "hold":
+                away.hold(name, rec)
+        if what == "refuse":
+            print("not written: %s is away %s; try again later" % (a.to, end), file=sys.stderr)
+            sys.exit(away.REFUSED)
+        print("left for %s: %s" % (a.to, box) if what == "deliver" else
+              "held for %s: away %s, delivered on the return" % (a.to, end))
+        return
     if a.cmd == "inbox":
+        import away
+        away.release([os.path.basename(inbox_paths(a.name)[0])[:-6]])
         msgs, seen = inbox_read(a.name)
         show_from = 0 if a.all else seen
         if len(msgs) <= show_from:

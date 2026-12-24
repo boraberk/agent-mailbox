@@ -41,6 +41,7 @@ import config  # noqa: E402
 import status  # noqa: E402
 import mailbox_wait  # noqa: E402  (is_live(box): the session has its own Stop-hook watcher)
 import mail_watch  # noqa: E402  (hourly check for sleeping sessions)
+import away  # noqa: E402  (held mail of teams that are back)
 import usage_watch  # noqa: E402  (one mail per usage window that is nearly used up; idle until something is recorded)
 try:
     import memory_quality  # noqa: E402  (optional: daily shared-memory quality audit)
@@ -293,6 +294,11 @@ def main():
                     log("usage: " + line)
             except Exception as e:                           # noqa: BLE001 - the watcher must keep running
                 log("usage check failed: %s" % str(e)[:160])
+        try:
+            for box, n in away.release().items():
+                log("away: %d held message(s) delivered to %s" % (n, box))
+        except Exception as e:                               # noqa: BLE001 - the watcher must keep running
+            log("delivery of held mail failed: %s" % str(e)[:160])
         msgs, seen = status.inbox_read(a.box)
         unread = len(msgs) - seen
         before = dict(state)

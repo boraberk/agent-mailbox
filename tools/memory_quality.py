@@ -184,7 +184,8 @@ TIMER_LIMIT = 60
 def _apply(tool, label, key, state, limit, now):
     """Calls the external tool once with `--apply`. Skipped silently when the tool is not set or missing. Each tool
     has its own lock, so two calls never overlap. Only a non-empty summary that differs from the last one goes to
-    the log; an error is logged once with its short class. De-duplication and sending are the tool's job.
+    the log; an error is logged once with its short class. Its mail counts as automatic: status.py msg refuses it with
+    exit code 75 while the recipient is away (away.py), so the tool must not note it as sent. De-duplication and sending are the tool's job.
     Never raises."""
     try:
         if not tool or not os.path.exists(tool):
@@ -197,7 +198,8 @@ def _apply(tool, label, key, state, limit, now):
             d = d if isinstance(d, dict) else {}
             try:
                 r = subprocess.run([sys.executable, "-B", tool, "--apply"], capture_output=True, timeout=limit,
-                                   encoding="utf-8", errors="replace", env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+                                   encoding="utf-8", errors="replace",
+                                   env=dict(os.environ, PYTHONIOENCODING="utf-8", AGENT_MAIL_AUTO="1"))
                 summary = " / ".join(l.strip() for l in (r.stdout or "").splitlines() if l.strip())[:240]
                 line = ("%s: %s" % (label, summary)) if r.returncode == 0 and summary else (
                     None if r.returncode == 0 else "%s: %s (%d)" % (label, ERRORS["exit_code"], r.returncode))

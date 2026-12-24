@@ -20,6 +20,7 @@ What it does:
   4. The owner gets one line through status.py mail (sender: the coordinator's box, settings.json
      "coordinator_box"). The line holds only the job code (MEMORY-EVIDENCE-<id>-v<n>), the id and a fixed short
      text; never the lesson text or the evidence path.
+     While the owner is away (away.py) nothing is written; the next daily check tries again.
   5. No repeats: open cases are kept in <ROOT>/tools/memory/evidence_notices.json. The same gap is not reported
      twice. If it closes (evidence added or lesson made stale) and opens again, it is reported with a new
      version (-v2, -v3 ...). Before sending, the same job code is looked up in the recipient's mailbox: if the
@@ -98,7 +99,7 @@ def already_in_box(owner, code, inbox=INBOX):
 
 
 def send_mail(owner, text):
-    r = subprocess.run([sys.executable, "-B", STATUS, "msg", owner, "--from", SENDER, text],
+    r = subprocess.run([sys.executable, "-B", STATUS, "msg", owner, "--from", SENDER, "--auto", text],
                        capture_output=True, timeout=30)
     return r.returncode == 0
 

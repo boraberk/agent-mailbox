@@ -187,7 +187,7 @@ or the evidence path. Example:
 
 **Is the same gap reported again?** No. Open cases are kept in `<ROOT>/tools/memory/evidence_notices.json`. If a
 gap closes (evidence added or lesson made stale) and opens again, it is reported with a new version (`-v2`,
-`-v3` ...). If sending fails, the next check tries again.
+`-v3` ...). If sending fails, or the owner is [away](../../README.md#absent-teams-awaypy), the next check tries again.
 
 If the mail went out but the state file could not be written, the next check finds the same job code in the
 recipient's box and does not send a second mail.
@@ -234,6 +234,8 @@ Calling rules:
 - The tool has its own lock, so it never runs twice at once.
 - Only a non-empty summary that differs from the previous one goes to the log (`<ROOT>/tools/status/coord_watch.log`).
 - An error is logged once with its short class.
+- Its mail counts as automatic: `status.py msg` refuses it with exit code 75 while the recipient is away. The tool must
+  then not note the message as sent.
 
 The missing-evidence notice and the daily report are not affected. Its tests are in `memory_quality_test.py`.
 

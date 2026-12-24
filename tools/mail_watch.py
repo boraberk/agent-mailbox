@@ -28,6 +28,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+import away                   # noqa: E402  (held mail of teams that are back)
 import login_notifier as ln   # noqa: E402  (box list, watcher liveness, real new-mail count)
 import status                 # noqa: E402
 
@@ -80,6 +81,7 @@ def mark(box, total):
 
 def main(argv):
     if argv[:1] == ["list"]:
+        away.release()
         l = list_boxes()
         log("list: " + (", ".join("%s(%d)" % (x["box"], x["new"]) for x in l) or "empty"))
         print("\n".join(json.dumps(x, ensure_ascii=False) for x in l) if l else "empty")

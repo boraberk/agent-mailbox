@@ -97,6 +97,7 @@ Bu çekirdek her biri için basit, dosya tabanlı bir çözüm verir.
 | `tools/memory.py` | Ortak ders defteri (yerel SQLite dosyası) |
 | `tools/memory_check.py`, `tools/memory_choice.py` | Ders bugün hâlâ doğru mu; çelişen iki dersten hangisi geçerli |
 | `tools/usage_watch.py` | Kullanım sınırına yaklaşınca pencere başına tek uyarı |
+| `tools/away.py` | Yok olan ekip ve oturumlar: otomatik ileti reddedilir, öteki iletiler dönüşe kadar bekletilir |
 | `tools/notes_archive.py` | Uzun bir not dosyasının en eski bölümlerini arşive taşır |
 | `tools/config.py` | Ortak ayarlar: kök klasör, kutu listesi, kaynak sınırları |
 
@@ -389,6 +390,30 @@ sıfırlanmış ya da çok eski kayıtlar sayılmaz. Codex kendi sayılarını o
 `usage_codex_sessions` ayarına o klasörü yazın. Günlüklerde konuşmaların tamamı bulunduğundan bu özellik başlangıçta
 kapalıdır. Araç yalnızca kullanım sayılarını saklar.
 
+### Yok olan ekipler: `away.py`
+
+Bir asistanın kullanım payı bittiğinde ya da bir oturum günlerce kapalı kaldığında araçların yazdığı hatırlatmalar
+kutusunda birikir. Döndüğünde artık geçerli olmayan bildirimlerle uğraşır. Bunu önlemek için onu yok olarak işaretleyin:
+
+```
+python tools\away.py set codex --until 2030-01-31T09:30+03:00 --reason "haftalık sınır"
+python tools\away.py set analiz              # (tek kutu, `back` denene kadar)
+python tools\away.py list
+python tools\away.py back codex              # (erken döndü; bekleyen iletiler hemen teslim edilir)
+```
+
+| Yok olan kutuya gelen ileti | `status.py msg` ne yapar |
+|---|---|
+| Bir araçtan: `--auto` ya da ortamda `AGENT_MAIL_AUTO=1` | 75 çıkış koduyla reddeder, hiçbir şey yazmaz. Araç sonra yeniden dener, böylece yalnız hâlâ geçerli olan ulaşır. |
+| Başka bir oturumdan | Bekletir, dönüşte değiştirmeden teslim eder. `--force` hemen teslim eder. |
+| `user` kutusundan, aynı ekipten ya da kutunun kendisinden | Her zamanki gibi teslim eder. |
+
+Ekip, `teams` ayarındaki kutu listesidir. Başlangıçta tanımlı ekip yoktur. `usage_watch.py`, ekiple aynı adı taşıyan bir
+kaynak için %98 ya da üstünü görürse o ekip, kaydedilen sıfırlanma saatine kadar yok sayılır. Koordinatörün kutusu ve
+`user` hiçbir zaman yok sayılmaz. İleti gönderen kendi aracınız varsa `--auto` ekleyin ve iletiyi ancak çıkış kodu 0 ise
+gönderildi sayın. Bu özellik yalnız iletileri etkiler. Uyandırmaları bekletmek için
+[`wake_pause.py`](docs/wake-adapters.tr.md) kullanın.
+
 ### Uzun not dosyaları: `notes_archive.py`
 
 ```
@@ -462,7 +487,8 @@ Bütün betikler ayarları `tools/config.py` üzerinden okur.
     "old_names": {},
     "memory_quality_tool": "",
     "memory_timer_tool": "",
-    "usage_codex_sessions": ""
+    "usage_codex_sessions": "",
+    "teams": {}
   }
   ```
 
@@ -478,6 +504,7 @@ Bütün betikler ayarları `tools/config.py` üzerinden okur.
   | `old_names` | Yeniden adlandırılan pano ya da kutular için `{"eski": "yeni"}` (`{}`). |
   | `memory_quality_tool`, `memory_timer_tool` | `memory_quality.py` için isteğe bağlı dış araçlar (boş = kapalı). |
   | `usage_codex_sessions` | `usage_watch.py` için Codex oturum günlüklerinin klasörü (boş = günlükler açılmaz). |
+  | `teams` | `away.py` için birlikte yok sayılan kutular; `*` joker karakterdir, ör. `{"codex": ["codex", "codex-*"]}` (`{}`). |
 
   Varsayılanla `ram` ve `vram` sınırsızdır: paylaştırmak için gerçek sayılar verin. `resources` değerlerini
   makinenin tamamından biraz düşük verin; kalanı işletim sistemi ve masaüstü içindir. `vram` ile `vram_card`

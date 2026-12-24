@@ -96,6 +96,7 @@ This core gives a simple, file-based answer to each.
 | `tools/memory.py` | Shared lesson notebook (a local SQLite file) |
 | `tools/memory_check.py`, `tools/memory_choice.py` | Is a lesson still true today; which of two conflicting lessons is in force |
 | `tools/usage_watch.py` | One warning per window when a usage limit is nearly reached |
+| `tools/away.py` | Teams and sessions that are away: automatic mail is refused, other mail is held until they return |
 | `tools/notes_archive.py` | Moves the oldest sections of a long notes file into an archive |
 | `tools/config.py` | Shared settings: root folder, mailbox list, resource capacities |
 
@@ -382,6 +383,29 @@ number is ignored after its window has reset or when it is too old. Codex writes
 read them, set `usage_codex_sessions` to that folder. This is off by default, because those logs hold whole conversations.
 The tool keeps only the usage numbers.
 
+### Absent teams: `away.py`
+
+While an assistant has no usage left or a session stays closed for days, reminders from tools would fill its mailbox. On
+its return it would work through notices that are out of date. Mark it as away:
+
+```
+python tools\away.py set codex --until 2030-01-31T09:30+01:00 --reason "weekly limit"
+python tools\away.py set analysis            # (one mailbox, until `back`)
+python tools\away.py list
+python tools\away.py back codex              # (back early; held mail is delivered at once)
+```
+
+| Mail for a box that is away | What `status.py msg` does |
+|---|---|
+| From a tool: `--auto`, or `AGENT_MAIL_AUTO=1` in its environment | Refuses it with exit code 75 and writes nothing. The tool tries again later, so only what is still true arrives. |
+| From another session | Holds it and delivers it unchanged on the return. `--force` delivers at once. |
+| From `user`, from the same team or from the box itself | Delivers it as usual. |
+
+A team is a list of mailboxes in the `teams` setting. No team is set by default. If `usage_watch.py` has a number of 98 %
+or more for a source with the same name as a team, that team is away until the recorded reset. The coordinator's box and
+`user` are never away. If a tool of yours sends mail, pass `--auto` and note a message as sent only when the exit code
+is 0. This affects mail only. To hold back wake-ups, use [`wake_pause.py`](docs/wake-adapters.md).
+
 ### Long notes files: `notes_archive.py`
 
 ```
@@ -452,7 +476,8 @@ All scripts read their settings through `tools/config.py`.
     "old_names": {},
     "memory_quality_tool": "",
     "memory_timer_tool": "",
-    "usage_codex_sessions": ""
+    "usage_codex_sessions": "",
+    "teams": {}
   }
   ```
 
@@ -468,6 +493,7 @@ All scripts read their settings through `tools/config.py`.
   | `old_names` | `{"old": "new"}` for renamed boards or mailboxes (`{}`). |
   | `memory_quality_tool`, `memory_timer_tool` | Optional external tools for `memory_quality.py` (empty = off). |
   | `usage_codex_sessions` | Folder with Codex session logs, for `usage_watch.py` (empty = the logs are not opened). |
+  | `teams` | Mailboxes that are away together, for `away.py`; `*` is a wildcard, e.g. `{"codex": ["codex", "codex-*"]}` (`{}`). |
 
   With the defaults, `ram` and `vram` are not limited: set real numbers to share them. Give `resources` a little
   less than the whole machine; the rest is for the operating system and the desktop. The gap between `vram` and

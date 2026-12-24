@@ -119,6 +119,9 @@ One JSON line is appended to the mailbox:
 `at` is local time. `--id` lets the recipient answer directly. Writing happens under a lock; if the lock stays busy
 for 4 seconds the command fails without writing and should be retried. A mailbox only grows at the end.
 
+If the recipient is marked as [away](../README.md#absent-teams-awaypy), the line is held and delivered on the return, and
+the command says so. Automatic mail (`--auto`) is refused with exit code 75 instead.
+
 If your app supports direct messages between sessions, you may try that first. The mailbox is always the durable
 record and the only reliable path while the recipient is closed.
 

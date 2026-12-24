@@ -65,6 +65,7 @@ repository.
 | `memory_quality.py` | the external checker's output (if configured) | `memory/QUALITY.md`, `memory/quality_state.json` | No (runs your checker, if set) |
 | `memory_check.py`, `memory_choice.py` | memory database, one line of a local file | memory database (append only) | No |
 | `usage_watch.py` | recorded numbers, Codex session logs (if configured) | `status/usage/`, the coordinator's mailbox | No |
+| `away.py` | `teams` setting, `usage_watch.py` numbers | `status/away/`, held mail into the mailboxes on the return | No |
 | `notes_archive.py` | one notes file | that notes file and a new archive file | No |
 
 No script calls a model. The only models are the sessions themselves: a woken session reads its mailbox and decides
